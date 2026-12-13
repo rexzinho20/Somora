@@ -3,7 +3,7 @@
 <h1 align="center">Somora</h1>
 <p align="center"><b>Sua música. Do seu jeito.</b><br>Reprodutor de músicas gratuito para Android, Windows e Linux, que toca suas músicas sem internet e também músicas online.</p>
 
-<p align="center"><a href="#o-que-ele-faz">Funções</a> · <a href="#como-gerar-o-apk">Baixar APK</a> · <a href="#privacidade">Privacidade</a> · <a href="#versões">Versões</a> · <a href="#apoie-o-projeto">Apoie</a></p>
+<p align="center"><a href="#o-que-ele-faz">Funções</a> · <a href="#baixar">Baixar</a> · <a href="#privacidade">Privacidade</a> · <a href="#versões">Versões</a> · <a href="#apoie-o-projeto">Apoie</a></p>
 
 ## O que ele faz
 
@@ -17,6 +17,10 @@
 - Aba Online: músicas em alta e busca no Audius
 - Importa arquivos de áudio avulsos
 - Compartilha a música com quem está perto (Quick Share ou Bluetooth, pelo menu do Android)
+
+## Baixar
+
+**[Baixe a versão mais recente em Releases](https://github.com/rexzinho20/Somora/releases/latest)** para Android, Windows ou Linux.
 
 ## Como gerar o APK
 

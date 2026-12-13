@@ -755,7 +755,7 @@ public class MainActivity extends Activity {
         panelButton("Convidar um amigo", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain");
-                i.putExtra(Intent.EXTRA_TEXT, "Baixe o Somora: https://github.com/rexzinho20/Somora\nCrie sua conta, toque 3 músicas e digite meu código: " + myCode());
+                i.putExtra(Intent.EXTRA_TEXT, "Baixe o Somora: https://github.com/rexzinho20/Somora/releases/latest\nCrie sua conta, toque 3 músicas e digite meu código: " + myCode());
                 startActivity(Intent.createChooser(i, "Convidar"));
             }
         });
