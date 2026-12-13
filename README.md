@@ -1,0 +1,65 @@
+<p align="center"><img src="docs/icone.svg" width="112" alt="Ícone do Somora"></p>
+
+<h1 align="center">Somora</h1>
+<p align="center"><b>Sua música. Do seu jeito.</b><br>Reprodutor de músicas gratuito para Android, que toca suas músicas sem internet e também músicas online.</p>
+
+<p align="center"><a href="#o-que-ele-faz">Funções</a> · <a href="#como-gerar-o-apk">Baixar APK</a> · <a href="#privacidade">Privacidade</a> · <a href="#versões">Versões</a> · <a href="#apoie-o-projeto">Apoie</a></p>
+
+## O que ele faz
+
+- Encontra automaticamente as músicas do aparelho
+- Busca por música ou artista
+- Favoritas, recentes e playlist pessoal
+- Ordem aleatória e repetição (da lista ou de uma música)
+- Pausa em ligações e quando o fone é desconectado
+- Nota em estrelas e comentário em cada música
+- Rede entre celulares no mesmo Wi-Fi, com até 10 músicas oferecidas por aparelho
+- Aba Online: músicas em alta e busca no Audius
+- Importa arquivos de áudio avulsos
+- Compartilha a música com quem está perto (Quick Share ou Bluetooth, pelo menu do Android)
+
+## Como gerar o APK
+
+**Pelo GitHub:** abra a aba **Actions**, escolha **Gerar APK**, abra a execução mais recente e baixe **Somora-apk-de-teste**. É preciso estar logado no GitHub.
+
+**Pelo Android Studio:** abra esta pasta e use **Build > Build APK(s)**. Requer Android SDK 35.
+
+> O APK gerado é uma versão de teste (assinatura de depuração). O Android pode avisar ao instalar, e uma versão nova pode exigir desinstalar a anterior. Para distribuir ao público, gere uma versão assinada com uma chave sua.
+
+Requer Android 6.0 ou superior.
+
+## Privacidade
+
+- **Não há servidor central.** A internet é usada pela aba Online, que acessa o [Audius](https://audius.co) (ele recebe o que você busca e toca ali), e pela aba Rede, que recusa conexões de fora da rede local.
+- A Rede começa desligada e oferece apenas as músicas que você escolher.
+- A transferência na rede local não é criptografada. Use um Wi-Fi de confiança.
+- Sem anúncios e sem cadastro.
+- A conta fica só no aparelho; a senha não é guardada, apenas um resumo criptográfico.
+- Todo o código está aqui para qualquer pessoa conferir.
+
+| Permissão | Para quê |
+|---|---|
+| Internet e multicast | ouvir músicas do Audius e trocar músicas no mesmo Wi-Fi |
+| Músicas e áudio | listar e tocar suas músicas |
+| Manter o aparelho ativo | continuar tocando com a tela apagada |
+
+## Versões
+
+Cada versão leva o nome de um doce.
+
+| Versão | Doce | Novidades |
+|---|---|---|
+| 1.4.0 | Quindim | aba Online |
+| 1.3.0 | Paçoca | logo nova |
+| 1.2.0 | Cocada | notas e comentários, conta e rede entre celulares |
+| 1.1.0 | Beijinho | busca, ordem aleatória, repetição, compartilhar |
+| 1.0.0 | Brigadeiro | primeira versão |
+
+## Apoie o projeto
+
+O Somora é gratuito. Se quiser ajudar, a contribuição é opcional:
+
+**Chave Pix:** `9a23b376-80cd-4c68-9fcd-9a664666ed79`
+
+---
+Criado por Arthur.
