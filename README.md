@@ -33,7 +33,7 @@ Requer Android 6.0 ou superior.
 - **Não há servidor central.** A internet é usada pela aba Online, que acessa o [Audius](https://audius.co) (ele recebe o que você busca e toca ali), e pela aba Rede, que recusa conexões de fora da rede local.
 - A Rede começa desligada e oferece apenas as músicas que você escolher.
 - A transferência na rede local não é criptografada. Use um Wi-Fi de confiança.
-- Sem anúncios e sem cadastro.
+- Sem anúncios. A conta é opcional e só é necessária para a aba Rede.
 - A conta fica só no aparelho; a senha não é guardada, apenas um resumo criptográfico.
 - Todo o código está aqui para qualquer pessoa conferir.
 
