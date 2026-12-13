@@ -31,7 +31,8 @@ public class MainActivity extends Activity {
     private static final String PIX = "9a23b376-80cd-4c68-9fcd-9a664666ed79";
     private static final String[] PAGES = {"Músicas", "Online", "Recentes", "Favoritas", "Playlist", "Rede", "Conta", "Nos apoie"};
     private final int BG = Color.rgb(16,16,26), PANEL = Color.rgb(29,29,44);
-    private final int PURPLE = Color.rgb(124,92,252), WHITE = Color.WHITE, MUTED = Color.rgb(170,170,190);
+    private int PURPLE = Color.rgb(124,92,252);
+    private final int WHITE = Color.WHITE, MUTED = Color.rgb(170,170,190);
 
     private LinearLayout nav, header;
     private EditText search;
@@ -43,6 +44,7 @@ public class MainActivity extends Activity {
     private ScrollView panelScroll;
     private LinearLayout panelBox;
     private Conta conta;
+    private TextView brand;
     private static final String API = "https://api.audius.co/v1/tracks/";
     /** Resultados atuais da aba Online e faixas online que o usuário guardou. */
     private final ArrayList<Track> online = new ArrayList<>(), kept = new ArrayList<>();
@@ -111,6 +113,7 @@ public class MainActivity extends Activity {
         audio = (AudioManager) getSystemService(AUDIO_SERVICE);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         loadSaved();
+        if (isVip()) PURPLE = Color.rgb(184,134,11); // tema dourado
         conta = new Conta(prefs);
         rede = new Rede(this, new Rede.Ouvinte() {
             @Override public void mudou() { if (page.equals("Rede")) renderPanel(); }
@@ -167,7 +170,7 @@ public class MainActivity extends Activity {
         root.setFitsSystemWindows(true); // Android 15 desenha atrás das barras do sistema
         root.setFocusableInTouchMode(true); // evita o teclado abrir sozinho
 
-        TextView brand = text("SOMORA", 25, WHITE, true);
+        brand = text(isVip() ? "SOMORA  ★ VIP" : "SOMORA", 25, WHITE, true);
         android.graphics.drawable.Drawable logo = getDrawable(R.drawable.ic_launcher);
         logo.setBounds(0, 0, dp(34), dp(34));
         brand.setCompoundDrawables(logo, null, null, null);
@@ -701,8 +704,9 @@ public class MainActivity extends Activity {
         if (conta.logado()) {
             paragraph(panelBox, "Olá, " + conta.nome() + "!", 18, WHITE, true);
             paragraph(panelBox, "Seu nome aparece junto das músicas que você oferece na rede.", 14, MUTED, false);
+            renderInvite();
             panelButton("Sair", new View.OnClickListener() {
-                @Override public void onClick(View v) { rede.desligar(); conta.sair(); renderPanel(); }
+                @Override public void onClick(View v) { rede.desligar(); conta.sair(); brand.setText("SOMORA"); renderPanel(); }
             });
             return;
         }
@@ -718,6 +722,77 @@ public class MainActivity extends Activity {
                 if (n.length() == 0 || s.length() < 6) { toast("Preencha o nome e uma senha de 6 ou mais caracteres"); return; }
                 if (exists ? conta.entrar(n, s) : conta.criar(n, s)) renderPanel();
                 else toast("Nome ou senha incorretos");
+            }
+        });
+    }
+
+    private boolean isVip() {
+        return prefs.getBoolean("conta_logado", false) && prefs.getLong("vip_ate", 0) > System.currentTimeMillis();
+    }
+
+    private String myCode() {
+        String c = prefs.getString("convite_codigo", null);
+        if (c == null) {
+            c = Convite.novoCodigo();
+            prefs.edit().putString("convite_codigo", c).apply();
+        }
+        return c;
+    }
+
+    private void copyText(String s) {
+        ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Somora", s));
+        toast("Copiado");
+    }
+
+    private static String clean(EditText e) { return e.getText().toString().trim().toUpperCase(Locale.US); }
+
+    private void renderInvite() {
+        paragraph(panelBox, "Convide 3 amigos e ganhe VIP por 2 meses", 18, WHITE, true);
+        if (isVip()) paragraph(panelBox, "★ VIP ativo até " + java.text.DateFormat.getDateInstance().format(new Date(prefs.getLong("vip_ate", 0)))
+                + ". Tema dourado na próxima vez que abrir o app.", 14, WHITE, false);
+        final Set<String> friends = new HashSet<>(prefs.getStringSet("convite_amigos", new HashSet<String>()));
+        paragraph(panelBox, "Seu código: " + myCode() + "\nAmigos confirmados: " + (friends.size() % 3) + " de 3", 14, WHITE, false);
+        panelButton("Convidar um amigo", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain");
+                i.putExtra(Intent.EXTRA_TEXT, "Baixe o Somora: https://github.com/rexzinho20/Somora\nCrie sua conta, toque 3 músicas e digite meu código: " + myCode());
+                startActivity(Intent.createChooser(i, "Convidar"));
+            }
+        });
+        final EditText confirm = field("Cole a confirmação do seu amigo", false);
+        panelBox.addView(confirm);
+        panelButton("Confirmar amigo", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String friend = Convite.conferir(myCode(), clean(confirm));
+                if (friend == null) { toast("Confirmação inválida"); return; }
+                if (!friends.add(friend)) { toast("Esse amigo já foi contado"); return; }
+                SharedPreferences.Editor e = prefs.edit().putStringSet("convite_amigos", friends);
+                if (friends.size() % 3 == 0) { // a cada 3 amigos novos, +2 meses
+                    Calendar c = Calendar.getInstance();
+                    c.setTimeInMillis(Math.max(System.currentTimeMillis(), prefs.getLong("vip_ate", 0)));
+                    c.add(Calendar.MONTH, 2);
+                    e.putLong("vip_ate", c.getTimeInMillis());
+                    toast("Parabéns, você é VIP!");
+                } else toast("Amigo confirmado");
+                e.apply();
+                if (isVip()) brand.setText("SOMORA  ★ VIP");
+                renderPanel();
+            }
+        });
+
+        paragraph(panelBox, "Foi convidado?", 16, WHITE, true);
+        final EditText code = field("Código de quem convidou", false);
+        panelBox.addView(code);
+        panelButton("Gerar minha confirmação", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String other = clean(code);
+                if (other.length() != 6 || other.equals(myCode())) { toast("Código inválido"); return; }
+                if (prefs.getInt("tocadas", 0) < 3) { toast("Toque 3 músicas primeiro"); return; }
+                final String result = Convite.confirmacao(other, myCode());
+                new AlertDialog.Builder(MainActivity.this).setTitle("Envie para seu amigo").setMessage(result)
+                        .setPositiveButton("Copiar", new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface d, int w) { copyText(result); }
+                        }).show();
             }
         });
     }
@@ -863,6 +938,7 @@ public class MainActivity extends Activity {
                     recent.remove(t.uri);
                     recent.add(0, t.uri);
                     keep(t);
+                    prefs.edit().putInt("tocadas", prefs.getInt("tocadas", 0) + 1).apply();
                     while (recent.size() > 30) recent.remove(recent.size() - 1);
                     save();
                     start();
