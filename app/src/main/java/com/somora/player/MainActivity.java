@@ -45,6 +45,14 @@ public class MainActivity extends Activity {
     private LinearLayout panelBox;
     private Conta conta;
     private TextView brand;
+    private static final String[] GRUPOS = {"Músicas", "Online", "Biblioteca", "Você"};
+    private static final String[] ICONES = {"♫︎", "◎︎", "≣︎", "☺︎"};
+    private LinearLayout bottom, fullPlayer;
+    private HorizontalScrollView chips;
+    private TextView miniPlay, miniCover, bigCover, bigTitle, bigArtist, bigHeart;
+    private ProgressBar miniProgress;
+    private int versionTaps, egg;
+    private long lastTap;
     private static final String API = "https://api.audius.co/v1/tracks/";
     /** Resultados atuais da aba Online e faixas online que o usuário guardou. */
     private final ArrayList<Track> online = new ArrayList<>(), kept = new ArrayList<>();
@@ -82,6 +90,7 @@ public class MainActivity extends Activity {
             if (player != null && prepared && !userSeeking) {
                 int d = player.getDuration(), p = player.getCurrentPosition();
                 seek.setProgress(d > 0 ? (int) (p * 1000L / d) : 0);
+                miniProgress.setProgress(seek.getProgress());
                 elapsed.setText(time(p));
                 total.setText(time(d));
             }
@@ -165,45 +174,39 @@ public class MainActivity extends Activity {
     // ---------- Interface ----------
 
     private void buildShell() {
+        FrameLayout screen = new FrameLayout(this);
+        screen.setBackgroundColor(BG);
+        screen.setFitsSystemWindows(true); // Android 15 desenha atrás das barras do sistema
+        screen.setFocusableInTouchMode(true); // evita o teclado abrir sozinho
         LinearLayout root = column();
-        root.setBackgroundColor(BG);
-        root.setFitsSystemWindows(true); // Android 15 desenha atrás das barras do sistema
-        root.setFocusableInTouchMode(true); // evita o teclado abrir sozinho
 
-        brand = text(isVip() ? "SOMORA  ★ VIP" : "SOMORA", 25, WHITE, true);
-        android.graphics.drawable.Drawable logo = getDrawable(R.drawable.ic_launcher);
-        logo.setBounds(0, 0, dp(34), dp(34));
-        brand.setCompoundDrawables(logo, null, null, null);
-        brand.setCompoundDrawablePadding(dp(10));
-        brand.setGravity(Gravity.CENTER_VERTICAL);
-        brand.setPadding(dp(18), dp(14), dp(18), 0);
+        brand = text("", 13, PURPLE, true);
+        brand.setPadding(dp(18), dp(12), dp(18), 0);
         root.addView(brand);
-        TextView tagline = text("Sua música. Do seu jeito.", 13, MUTED, false);
-        tagline.setPadding(dp(20), 0, dp(18), dp(8));
-        root.addView(tagline);
+        paintBrand();
+        int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        TextView hello = text(hour < 5 ? "Boa noite" : hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite", 28, WHITE, true);
+        hello.setPadding(dp(18), 0, dp(18), dp(8));
+        root.addView(hello);
 
-        HorizontalScrollView tabs = new HorizontalScrollView(this);
-        tabs.setHorizontalScrollBarEnabled(false);
+        chips = new HorizontalScrollView(this);
+        chips.setHorizontalScrollBarEnabled(false);
         nav = new LinearLayout(this);
-        nav.setPadding(dp(10), dp(4), dp(10), dp(8));
-        for (final String s : PAGES) {
-            TextView t = text(s, 14, WHITE, false);
-            t.setPadding(dp(16), dp(10), dp(16), dp(10));
+        nav.setPadding(dp(12), 0, dp(12), dp(8));
+        for (int i = 2; i < PAGES.length; i++) {
+            final String s = PAGES[i];
+            TextView t = text(s, 13, WHITE, false);
+            t.setTag(s);
+            t.setPadding(dp(14), dp(7), dp(14), dp(7));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.setMargins(dp(4), 0, dp(4), 0);
             nav.addView(t, lp);
             t.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    page = s;
-                    search.setText("");
-                    refresh();
-                    list.setSelection(0);
-                    if (s.equals("Online")) { handler.removeCallbacks(onlineSearch); loadOnline(); }
-                }
+                @Override public void onClick(View v) { open(s); }
             });
         }
-        tabs.addView(nav);
-        root.addView(tabs);
+        chips.addView(nav);
+        root.addView(chips);
 
         header = column();
         header.setPadding(dp(16), 0, dp(16), dp(8));
@@ -270,33 +273,145 @@ public class MainActivity extends Activity {
         body.addView(panelScroll);
         root.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        root.addView(buildPlayer(), margins(-1, 12, 6, 12, 10));
-        setContentView(root);
+        root.addView(buildMiniPlayer(), margins(-1, 8, 6, 8, 2));
+
+        bottom = new LinearLayout(this);
+        for (int i = 0; i < GRUPOS.length; i++) {
+            final int g = i;
+            TextView t = text(ICONES[i] + "\n" + GRUPOS[i], 12, MUTED, false);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(0, dp(6), 0, dp(8));
+            t.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { open(g == 0 ? "Músicas" : g == 1 ? "Online" : g == 2 ? "Recentes" : "Conta"); }
+            });
+            bottom.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        root.addView(bottom);
+        screen.addView(root);
+        screen.addView(buildPlayer());
+        setContentView(screen);
     }
 
-    private View buildPlayer() {
-        LinearLayout panel = column();
-        panel.setPadding(dp(14), dp(10), dp(14), dp(6));
-        panel.setBackground(round(PANEL, 18));
-        nowTitle = text("Nada tocando", 15, WHITE, true);
+    private void open(String s) {
+        page = s;
+        search.setText("");
+        refresh();
+        list.setSelection(0);
+        if (s.equals("Online")) { handler.removeCallbacks(onlineSearch); loadOnline(); }
+    }
+
+    private static int group(String s) {
+        if (s.equals("Músicas")) return 0;
+        if (s.equals("Online")) return 1;
+        return s.equals("Recentes") || s.equals("Favoritas") || s.equals("Playlist") ? 2 : 3;
+    }
+
+    private void paintBrand() { brand.setText(isVip() ? "SOMORA  ★ VIP" : "SOMORA"); }
+
+    /** Capa gerada: cada música ganha cores próprias e a inicial do nome. */
+    private void cover(TextView v, Track t) {
+        int hue = t == null ? 255 : Math.abs(t.name.hashCode() % 360);
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{Color.HSVToColor(new float[]{hue, .55f, .85f}), Color.HSVToColor(new float[]{(hue + 50) % 360, .7f, .4f})});
+        d.setCornerRadius(dp(10));
+        v.setBackground(d);
+        v.setText(t == null || t.name.trim().length() == 0 ? "♪" : t.name.trim().substring(0, t.name.trim().offsetByCodePoints(0, 1)).toUpperCase());
+        v.setGravity(Gravity.CENTER);
+        v.setTextColor(WHITE);
+    }
+
+    private void paintNowPlaying() {
+        cover(miniCover, current);
+        cover(bigCover, current);
+        bigTitle.setText(nowTitle.getText());
+        boolean fav = current != null && favorites.contains(current.uri);
+        bigHeart.setText(fav ? "♥  Favorita" : "♡  Favoritar");
+    }
+
+    private void setPlayIcon(String s) {
+        if (playButton != null) playButton.setText(s);
+        if (miniPlay != null) miniPlay.setText(s);
+    }
+
+    private View buildMiniPlayer() {
+        LinearLayout box = column();
+        box.setBackground(round(PANEL, 12));
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(8), dp(8), dp(4), dp(6));
+        miniCover = text("", 18, WHITE, true);
+        row.addView(miniCover, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        LinearLayout info = column();
+        info.setPadding(dp(10), 0, dp(6), 0);
+        nowTitle = text("Nada tocando", 14, WHITE, true);
         oneLine(nowTitle);
         nowArtist = text("Toque em uma música", 12, MUTED, false);
         oneLine(nowArtist);
-        LinearLayout info = column();
         info.addView(nowTitle);
         info.addView(nowArtist);
-        LinearLayout top = new LinearLayout(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView send = text("Compartilhar", 13, PURPLE, true);
-        send.setPadding(dp(12), dp(8), dp(4), dp(8));
-        send.setOnClickListener(new View.OnClickListener() {
+        row.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+        miniPlay = text("▶︎", 24, WHITE, false);
+        miniPlay.setPadding(dp(14), dp(8), dp(14), dp(8));
+        miniPlay.setContentDescription("Tocar ou pausar");
+        miniPlay.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { togglePlay(); }
+        });
+        row.addView(miniPlay);
+        box.addView(row);
+        miniProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        miniProgress.setMax(1000);
+        box.addView(miniProgress, new LinearLayout.LayoutParams(-1, dp(4)));
+        box.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (current == null) toast("Toque uma música primeiro"); else share(current);
+                if (current == null) return;
+                paintNowPlaying();
+                bigArtist.setText(current.artist);
+                fullPlayer.setVisibility(View.VISIBLE);
             }
         });
-        top.addView(send);
-        panel.addView(top);
+        cover(miniCover, null);
+        return box;
+    }
+
+    private View buildPlayer() {
+        fullPlayer = column();
+        LinearLayout panel = fullPlayer;
+        panel.setPadding(dp(24), dp(10), dp(24), dp(20));
+        panel.setBackgroundColor(BG);
+        panel.setClickable(true); // não deixa o toque passar para a tela de trás
+        panel.setVisibility(View.GONE);
+        TextView close = text("⌄  Fechar", 14, MUTED, true);
+        close.setPadding(0, dp(8), dp(16), dp(8));
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { fullPlayer.setVisibility(View.GONE); }
+        });
+        panel.addView(close);
+        FrameLayout art = new FrameLayout(this);
+        bigCover = text("", 80, WHITE, true);
+        art.addView(bigCover, new FrameLayout.LayoutParams(dp(240), dp(240), Gravity.CENTER));
+        panel.addView(art, new LinearLayout.LayoutParams(-1, 0, 1));
+        bigTitle = text("", 22, WHITE, true);
+        oneLine(bigTitle);
+        bigArtist = text("", 14, MUTED, false);
+        oneLine(bigArtist);
+        panel.addView(bigTitle);
+        panel.addView(bigArtist);
+        LinearLayout actions = new LinearLayout(this);
+        bigHeart = control(actions, "♡  Favoritar", "Favoritar", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (current == null) return;
+                toggle(favorites, current.uri);
+                keep(current);
+                save();
+                refresh();
+                paintNowPlaying();
+            }
+        });
+        bigHeart.setTextSize(14);
+        control(actions, "Compartilhar", "Compartilhar", new View.OnClickListener() {
+            @Override public void onClick(View v) { if (current != null) share(current); }
+        }).setTextSize(14);
+        panel.addView(actions);
 
         LinearLayout progress = new LinearLayout(this);
         progress.setGravity(Gravity.CENTER_VERTICAL);
@@ -312,6 +427,7 @@ public class MainActivity extends Activity {
             public void onStopTrackingTouch(SeekBar s) {
                 if (player != null && prepared) player.seekTo((int) (player.getDuration() * (long) s.getProgress() / 1000));
                 userSeeking = false;
+                miniProgress.setProgress(s.getProgress());
             }
         });
         progress.addView(elapsed);
@@ -380,11 +496,60 @@ public class MainActivity extends Activity {
         });
         box.addView(copy);
         paragraph(box, "Apoiar é opcional. Obrigado por fortalecer o Somora!", 12, MUTED, false);
-        try {
-            paragraph(box, "Versão " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName, 12, MUTED, false);
-        } catch (PackageManager.NameNotFoundException ignored) {}
+        box.addView(versionLabel());
         scroll.addView(box);
         return scroll;
+    }
+
+    // ---------- Easter eggs ----------
+
+    private TextView versionLabel() {
+        String v = "";
+        try { v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (PackageManager.NameNotFoundException ignored) {}
+        TextView t = text("Versão " + v, 12, MUTED, false);
+        t.setPadding(0, dp(10), 0, dp(14));
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View view) {
+                long now = System.currentTimeMillis();
+                versionTaps = now - lastTap < 600 ? versionTaps + 1 : 1;
+                lastTap = now;
+                if (versionTaps == 3) { versionTaps = 0; egg = 0; showEgg(); }
+            }
+        });
+        return t;
+    }
+
+    /** Um segredo por versão, da mais nova para a mais antiga. */
+    private void showEgg() {
+        final String[][] eggs = {
+                {"1.6.0 Pudim", "🍮", "O pudim treme, mas a música não para."},
+                {"1.5.0 Leite Condensado", "🥛", "Amigo bom é doce: divide o fone e a playlist."},
+                {"1.4.0 Quindim", "🟡", "Brilha igual música nova descoberta na internet."},
+                {"1.3.0 Paçoca", "🥜", "Tente falar “Somora” com a boca cheia de paçoca."},
+                {"1.2.0 Cocada", "🥥", "De celular em celular, o som se espalha."},
+                {"1.1.0 Beijinho", "😘", "Um beijinho para quem ouve no modo aleatório."},
+                {"1.0.0 Brigadeiro", "🍫", "Foi aqui que o sonho de um app grátis começou."}};
+        final String[] e = eggs[egg % eggs.length];
+        final FrameLayout stage = new FrameLayout(this);
+        stage.setMinimumHeight(dp(260));
+        TextView message = text(e[2], 16, WHITE, false);
+        message.setGravity(Gravity.CENTER);
+        message.setPadding(dp(24), dp(20), dp(24), dp(20));
+        stage.addView(message, new FrameLayout.LayoutParams(-1, -1));
+        for (int i = 0; i < 18; i++) { // chuva de doces
+            TextView candy = text(e[1], 26, WHITE, false);
+            stage.addView(candy, new FrameLayout.LayoutParams(-2, -2));
+            candy.setTranslationX(dp(random.nextInt(260)));
+            candy.setTranslationY(-dp(50));
+            candy.animate().translationY(dp(320)).rotation(random.nextInt(720) - 360)
+                    .setStartDelay(random.nextInt(1500)).setDuration(1500 + random.nextInt(1200));
+        }
+        new AlertDialog.Builder(this).setTitle(e[1] + "  " + e[0]).setView(stage)
+                .setPositiveButton("Fechar", null)
+                .setNeutralButton("Próximo doce", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) { egg++; showEgg(); }
+                }).show();
     }
 
     /** Recalcula a biblioteca e o que aparece na aba atual. */
@@ -414,6 +579,9 @@ public class MainActivity extends Activity {
 
         boolean isSupport = page.equals("Nos apoie");
         boolean isPanel = page.equals("Rede") || page.equals("Conta");
+        chips.setVisibility(group(page) >= 2 ? View.VISIBLE : View.GONE);
+        for (int i = 0; i < bottom.getChildCount(); i++)
+            ((TextView) bottom.getChildAt(i)).setTextColor(i == group(page) ? PURPLE : MUTED);
         boolean isList = !isSupport && !isPanel;
         support.setVisibility(isSupport ? View.VISIBLE : View.GONE);
         panelScroll.setVisibility(isPanel ? View.VISIBLE : View.GONE);
@@ -428,8 +596,12 @@ public class MainActivity extends Activity {
                 : page.equals("Favoritas") ? "Toque no ♡ de uma música para guardá-la aqui."
                 : page.equals("Playlist") ? "Segure o dedo em uma música para colocá-la na playlist."
                 : "As músicas que você tocar aparecem aqui.");
-        for (int i = 0; i < nav.getChildCount(); i++)
-            nav.getChildAt(i).setBackground(round(PAGES[i].equals(page) ? PURPLE : PANEL, 22));
+        for (int i = 0; i < nav.getChildCount(); i++) {
+            View chip = nav.getChildAt(i);
+            String name = (String) chip.getTag();
+            chip.setVisibility(group(name) == group(page) ? View.VISIBLE : View.GONE);
+            chip.setBackground(round(name.equals(page) ? PURPLE : PANEL, 22));
+        }
     }
 
     private class TrackAdapter extends BaseAdapter {
@@ -443,7 +615,9 @@ public class MainActivity extends Activity {
                 row = new LinearLayout(MainActivity.this);
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setPadding(dp(12), dp(8), dp(2), dp(8));
+                row.addView(text("", 18, WHITE, true), new LinearLayout.LayoutParams(dp(46), dp(46)));
                 LinearLayout labels = column();
+                labels.setPadding(dp(12), 0, 0, 0);
                 TextView n = text("", 14, WHITE, true), a = text("", 12, MUTED, false);
                 oneLine(n);
                 oneLine(a);
@@ -456,7 +630,8 @@ public class MainActivity extends Activity {
                 row.addView(heart);
             }
             final Track t = visible.get(i);
-            LinearLayout labels = (LinearLayout) row.getChildAt(0);
+            cover((TextView) row.getChildAt(0), t);
+            LinearLayout labels = (LinearLayout) row.getChildAt(1);
             TextView name = (TextView) labels.getChildAt(0);
             name.setText(t.name);
             boolean playing = current != null && current.uri.equals(t.uri);
@@ -464,7 +639,7 @@ public class MainActivity extends Activity {
             int stars = prefs.getInt("nota:" + t.uri, 0);
             String note = prefs.getString("coment:" + t.uri, "");
             ((TextView) labels.getChildAt(1)).setText(t.artist + (stars > 0 ? "  ·  " + stars + "★" : "") + (note.length() > 0 ? "  ·  " + note : ""));
-            TextView heart = (TextView) row.getChildAt(1);
+            TextView heart = (TextView) row.getChildAt(2);
             boolean fav = favorites.contains(t.uri);
             heart.setText(fav ? "♥" : "♡");
             heart.setTextColor(fav ? PURPLE : WHITE);
@@ -472,7 +647,7 @@ public class MainActivity extends Activity {
             heart.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { toggle(favorites, t.uri); keep(t); save(); refresh(); }
             });
-            row.setBackground(round(PANEL, 14));
+            row.setPadding(0, dp(4), 0, dp(4));
             return row;
         }
     }
@@ -705,8 +880,9 @@ public class MainActivity extends Activity {
             paragraph(panelBox, "Olá, " + conta.nome() + "!", 18, WHITE, true);
             paragraph(panelBox, "Seu nome aparece junto das músicas que você oferece na rede.", 14, MUTED, false);
             renderInvite();
+            panelBox.addView(versionLabel());
             panelButton("Sair", new View.OnClickListener() {
-                @Override public void onClick(View v) { rede.desligar(); conta.sair(); brand.setText("SOMORA"); renderPanel(); }
+                @Override public void onClick(View v) { rede.desligar(); conta.sair(); paintBrand(); renderPanel(); }
             });
             return;
         }
@@ -775,7 +951,7 @@ public class MainActivity extends Activity {
                     toast("Parabéns, você é VIP!");
                 } else toast("Amigo confirmado");
                 e.apply();
-                if (isVip()) brand.setText("SOMORA  ★ VIP");
+                paintBrand();
                 renderPanel();
             }
         });
@@ -920,6 +1096,9 @@ public class MainActivity extends Activity {
         current = t;
         nowTitle.setText(t.name);
         nowArtist.setText(t.artist);
+        bigArtist.setText(t.artist);
+        paintNowPlaying();
+        miniProgress.setProgress(0);
         seek.setProgress(0);
         elapsed.setText("0:00");
         total.setText("0:00");
@@ -970,14 +1149,14 @@ public class MainActivity extends Activity {
                 != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return;
         resumeAfterFocus = false;
         player.start();
-        playButton.setText("⏸︎");
+        setPlayIcon("⏸︎");
     }
 
     private boolean isPlaying() { return player != null && prepared && player.isPlaying(); }
 
     private void pause() {
         if (isPlaying()) player.pause();
-        if (playButton != null) playButton.setText("▶︎");
+        setPlayIcon("▶︎");
     }
 
     private void togglePlay() {
@@ -1019,12 +1198,13 @@ public class MainActivity extends Activity {
     private void release() {
         prepared = false;
         if (player != null) { player.release(); player = null; }
-        if (playButton != null) playButton.setText("▶︎");
+        setPlayIcon("▶︎");
     }
 
     // O botão voltar não interrompe a música.
     @Override public void onBackPressed() {
-        if (!page.equals(PAGES[0])) { page = PAGES[0]; refresh(); }
+        if (fullPlayer.getVisibility() == View.VISIBLE) fullPlayer.setVisibility(View.GONE);
+        else if (!page.equals(PAGES[0])) { page = PAGES[0]; refresh(); }
         else if (isPlaying()) moveTaskToBack(true);
         else super.onBackPressed();
     }

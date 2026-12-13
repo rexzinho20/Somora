@@ -61,6 +61,7 @@ Cada versão leva o nome de um doce.
 
 | Versão | Doce | Novidades |
 |---|---|---|
+| 1.6.0 | Pudim | visual novo e segredos escondidos no número da versão |
 | 1.5.0 | Leite Condensado | convide 3 amigos e ganhe VIP (tema dourado) por 2 meses |
 | 1.4.0 | Quindim | aba Online |
 | 1.3.0 | Paçoca | logo nova |
