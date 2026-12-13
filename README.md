@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/icone.svg" width="112" alt="Ícone do Somora"></p>
 
 <h1 align="center">Somora</h1>
-<p align="center"><b>Sua música. Do seu jeito.</b><br>Reprodutor de músicas gratuito para Android, que toca suas músicas sem internet e também músicas online.</p>
+<p align="center"><b>Sua música. Do seu jeito.</b><br>Reprodutor de músicas gratuito para Android, Windows e Linux, que toca suas músicas sem internet e também músicas online.</p>
 
 <p align="center"><a href="#o-que-ele-faz">Funções</a> · <a href="#como-gerar-o-apk">Baixar APK</a> · <a href="#privacidade">Privacidade</a> · <a href="#versões">Versões</a> · <a href="#apoie-o-projeto">Apoie</a></p>
 
@@ -27,6 +27,14 @@
 > O APK gerado é uma versão de teste (assinatura de depuração). O Android pode avisar ao instalar, e uma versão nova pode exigir desinstalar a anterior. Para distribuir ao público, gere uma versão assinada com uma chave sua.
 
 Requer Android 6.0 ou superior.
+
+## Windows e Linux
+
+Na aba **Actions**, abra **Gerar app de computador** e baixe **Somora-Windows** ou **Somora-Linux**.
+
+- Tem músicas do computador, Online (Audius), favoritas, playlist, recentes, ordem aleatória e repetição. Ainda não tem conta, notas nem a Rede.
+- No Windows, o programa não é assinado, então o SmartScreen pode avisar antes de abrir.
+- No Linux, marque o arquivo como executável antes de abrir: `chmod +x Somora-Linux.AppImage`.
 
 ## Privacidade
 

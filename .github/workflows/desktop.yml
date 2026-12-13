@@ -1,0 +1,34 @@
+name: Gerar app de computador
+on:
+  push:
+    branches: [main]
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+jobs:
+  app:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            alvo: --win
+            nome: Somora-Windows
+            arquivo: desktop/dist/Somora-Windows.exe
+          - os: ubuntu-latest
+            alvo: --linux
+            nome: Somora-Linux
+            arquivo: desktop/dist/Somora-Linux.AppImage
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npx electron-builder ${{ matrix.alvo }} --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.nome }}
+          path: ${{ matrix.arquivo }}

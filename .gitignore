@@ -5,3 +5,7 @@ local.properties
 *.apk
 *.jks
 *.keystore
+desktop/node_modules/
+desktop/dist/
+!desktop/build/
+!desktop/build/icon.png

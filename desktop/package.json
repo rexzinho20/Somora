@@ -1,0 +1,16 @@
+{
+  "name": "somora",
+  "productName": "Somora",
+  "version": "1.0.0",
+  "description": "Reprodutor de músicas gratuito",
+  "author": "Arthur",
+  "main": "main.js",
+  "scripts": { "start": "electron ." },
+  "devDependencies": { "electron": "45.7.0", "electron-builder": "26.18.0" },
+  "build": {
+    "appId": "com.somora.desktop",
+    "files": ["main.js", "preload.js", "index.html", "app.js", "build/icon.png"],
+    "win": { "target": "portable", "artifactName": "Somora-Windows.exe" },
+    "linux": { "target": "AppImage", "category": "Audio", "artifactName": "Somora-Linux.AppImage" }
+  }
+}
