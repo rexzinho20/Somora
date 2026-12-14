@@ -537,6 +537,7 @@ public class MainActivity extends Activity {
     /** Um segredo por versão, da mais nova para a mais antiga. */
     private void showEgg() {
         final String[][] eggs = {
+                {"1.14.0 Churros", "🥨", "Só mais um? Churros pode, vídeo a gente vê depois."},
                 {"1.13.0 Maçã do Amor", "🍎", "Um vídeo de cada vez, e a lista tem fim."},
                 {"1.12.0 Olho de Sogra", "👀", "De olho no seu gosto, sem contar para ninguém."},
                 {"1.11.0 Bem-casado", "💍", "Palavra apertadinha cabe em qualquer lugar."},

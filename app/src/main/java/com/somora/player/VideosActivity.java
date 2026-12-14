@@ -36,6 +36,9 @@ public class VideosActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setFitsSystemWindows(true);
         box.setPadding(24, 16, 24, 16);
+        button(box, "▶  YouTube Shorts", new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new Intent(VideosActivity.this, YouTubeActivity.class)); }
+        });
         link = new EditText(this);
         link.setHint("Cole um link do TikTok");
         link.setSingleLine(true);
