@@ -531,6 +531,7 @@ public class MainActivity extends Activity {
     /** Um segredo por versão, da mais nova para a mais antiga. */
     private void showEgg() {
         final String[][] eggs = {
+                {"1.11.0 Bem-casado", "💍", "Palavra apertadinha cabe em qualquer lugar."},
                 {"1.10.0 Suspiro", "🤍", "De suspiro em suspiro, a mensagem chega."},
                 {"1.8.0 Maria-mole", "☁️", "Papo mole também é bom."},
                 {"1.7.0 Pé de Moleque", "🥜", "Crocante por fora, com conta na nuvem por dentro."},
@@ -1084,15 +1085,12 @@ public class MainActivity extends Activity {
     /** Chamado pelas threads de Wi-Fi e Bluetooth. */
     private void arrived(final Malha.Msg m) {
         if (mesh.receber(m)) runOnUiThread(new Runnable() {
-            @Override public void run() { addMessage(m.autor, m.corpo); }
+            @Override public void run() { addMessage(m.autor, Malha.abrir(m.corpo, groupKey)); }
         });
     }
 
     private void addMessage(String who, String what) {
-        if (what.startsWith("*")) {
-            what = groupKey == null ? null : Malha.decifrar(groupKey, what);
-            if (what == null) return; // é de outro grupo: só repassamos
-        }
+        if (what == null) return; // é de outro grupo: só repassamos
         messages.add(who + ": " + what);
         while (messages.size() > 100) messages.remove(0);
         if (page.equals("Chat")) renderPanel();
@@ -1135,9 +1133,6 @@ public class MainActivity extends Activity {
             });
             return;
         }
-        panelButton("Sala pela internet", new View.OnClickListener() {
-            @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, SalaActivity.class)); }
-        });
         paragraph(panelBox, "Malha por perto: as mensagens pulam entre celulares pareados por Bluetooth ou no mesmo Wi-Fi, por até " + Malha.PULOS + " pulos.", 13, MUTED, false);
         panelButton(rede.ativa() || blue != null ? "Desligar a malha" : "Ligar a malha", new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -1171,23 +1166,28 @@ public class MainActivity extends Activity {
         paragraph(panelBox, groupKey == null ? "Sem senha: qualquer pessoa na malha pode ler." : "🔒 Com senha: quem só repassa não lê.", 13, WHITE, false);
         for (String m : messages) paragraph(panelBox, m, 15, WHITE, false);
         final EditText input = field("Mensagem", false);
-        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(200)});
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(Malha.LETRAS)});
         input.setText(draft);
+        final TextView counter = text(draft.length() + "/" + Malha.LETRAS, 12, MUTED, false);
         input.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
-            public void onTextChanged(CharSequence s, int a, int b, int c) { draft = s.toString(); }
+            public void onTextChanged(CharSequence s, int a, int b, int c) {
+                draft = s.toString();
+                counter.setText(draft.length() + "/" + Malha.LETRAS);
+            }
             public void afterTextChanged(Editable s) {}
         });
         panelBox.addView(input);
+        panelBox.addView(counter);
         panelButton("Enviar", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 String text = draft.trim();
                 if (text.isEmpty()) return;
                 if (!rede.ativa() && blue == null) { toast("Ligue a malha primeiro"); return; }
                 try {
-                    String body = groupKey == null ? text : Malha.cifrar(groupKey, text);
+                    mesh.criar(conta.nome(), Malha.empacotar(text, groupKey));
                     draft = "";
-                    addMessage(mesh.criar(conta.nome(), body).autor, body);
+                    addMessage(conta.nome(), text);
                 } catch (Exception e) { toast("Não foi possível enviar"); }
             }
         });

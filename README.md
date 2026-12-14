@@ -58,7 +58,7 @@ Na aba **Actions**, abra **Gerar app de computador** e baixe **Somora-Windows** 
 ## Chat
 
 - **Malha:** mensagens pulam entre celulares pareados por Bluetooth ou no mesmo Wi-Fi (até 8 pulos, guardadas por 30 minutos). O alcance depende de haver celulares no caminho. Use uma senha de grupo para quem repassa não ler. Os nomes não são verificados.
-- **Sala pela internet:** usa o programa em [`servidor-chat`](servidor-chat/server.js). As mensagens ficam na memória do servidor; quem tiver o código pode ler e escrever.
+- Mensagens de até 250 caracteres, comprimidas para ocupar menos na transmissão. Isso não aumenta o alcance do sinal. Versões 1.10.0 e 1.11.0 não conversam entre si.
 
 ## Versões
 
@@ -66,7 +66,8 @@ Cada versão leva o nome de um doce.
 
 | Versão | Doce | Novidades |
 |---|---|---|
-| 1.10.0 | Suspiro | malha por Bluetooth e Wi-Fi, salas pela internet, segundo plano com notificação, Android 5.0 |
+| 1.11.0 | Bem-casado | mensagens comprimidas de até 250 caracteres; sala pela internet removida |
+| 1.10.0 | Suspiro | malha por Bluetooth e Wi-Fi, segundo plano com notificação, Android 5.0 |
 | 1.8.0 | Maria-mole | chat entre celulares no mesmo Wi-Fi |
 | 1.7.0 | Pé de Moleque | conta em servidor Cloudflare (opcional) e temporizador |
 | 1.6.0 | Pudim | visual novo e segredos escondidos no número da versão |
