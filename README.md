@@ -42,11 +42,11 @@ Na aba **Actions**, abra **Gerar app de computador** e baixe **Somora-Windows** 
 
 ## Privacidade
 
-- **Não há servidor central.** A internet é usada pela aba Online, que acessa o [Audius](https://audius.co) (ele recebe o que você busca e toca ali), e pela aba Rede, que recusa conexões de fora da rede local.
+- **As músicas não passam por servidor próprio.** As contas podem usar um [servidor no Cloudflare](servidor/README.md), se configurado, que guarda o nome de usuário e um resumo da senha; a conta pode ser apagada no app. A internet é usada pela aba Online, que acessa o [Audius](https://audius.co) (ele recebe o que você busca e toca ali), e pela aba Rede, que recusa conexões de fora da rede local.
 - A Rede começa desligada e oferece apenas as músicas que você escolher.
 - A transferência na rede local não é criptografada. Use um Wi-Fi de confiança.
 - Sem anúncios. A conta é opcional e só é necessária para a aba Rede.
-- A conta fica só no aparelho; a senha não é guardada, apenas um resumo criptográfico.
+- Sem servidor configurado, a conta fica só no aparelho.
 - Todo o código está aqui para qualquer pessoa conferir.
 
 | Permissão | Para quê |
@@ -61,6 +61,7 @@ Cada versão leva o nome de um doce.
 
 | Versão | Doce | Novidades |
 |---|---|---|
+| 1.7.0 | Pé de Moleque | conta em servidor Cloudflare (opcional) e temporizador |
 | 1.6.0 | Pudim | visual novo e segredos escondidos no número da versão |
 | 1.5.0 | Leite Condensado | convide 3 amigos e ganhe VIP (tema dourado) por 2 meses |
 | 1.4.0 | Quindim | aba Online |

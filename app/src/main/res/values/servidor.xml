@@ -1,0 +1,4 @@
+<resources>
+    <!-- Endereço do seu Worker, começando com https://. Vazio = conta só no aparelho. -->
+    <string name="servidor" translatable="false"></string>
+</resources>

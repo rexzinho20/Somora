@@ -12,9 +12,13 @@ class Conta {
     Conta(SharedPreferences p) { this.p = p; }
 
     boolean existe() { return p.contains("conta_hash"); }
-    boolean logado() { return existe() && p.getBoolean("conta_logado", false); }
+    boolean logado() { return p.getBoolean("conta_logado", false) && (existe() || p.contains("conta_token")); }
+    String token() { return p.getString("conta_token", ""); }
+    void entrouNaNuvem(String nome, String token) {
+        p.edit().putString("conta_nome", nome).putString("conta_token", token).putBoolean("conta_logado", true).apply();
+    }
     String nome() { return p.getString("conta_nome", ""); }
-    void sair() { p.edit().putBoolean("conta_logado", false).apply(); }
+    void sair() { p.edit().putBoolean("conta_logado", false).remove("conta_token").apply(); }
 
     boolean criar(String nome, String senha) {
         byte[] sal = new byte[16];

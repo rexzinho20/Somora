@@ -411,6 +411,9 @@ public class MainActivity extends Activity {
         control(actions, "Compartilhar", "Compartilhar", new View.OnClickListener() {
             @Override public void onClick(View v) { if (current != null) share(current); }
         }).setTextSize(14);
+        control(actions, "Temporizador", "Temporizador para dormir", new View.OnClickListener() {
+            @Override public void onClick(View v) { sleepTimer(); }
+        }).setTextSize(14);
         panel.addView(actions);
 
         LinearLayout progress = new LinearLayout(this);
@@ -523,6 +526,7 @@ public class MainActivity extends Activity {
     /** Um segredo por versão, da mais nova para a mais antiga. */
     private void showEgg() {
         final String[][] eggs = {
+                {"1.7.0 Pé de Moleque", "🥜", "Crocante por fora, com conta na nuvem por dentro."},
                 {"1.6.0 Pudim", "🍮", "O pudim treme, mas a música não para."},
                 {"1.5.0 Leite Condensado", "🥛", "Amigo bom é doce: divide o fone e a playlist."},
                 {"1.4.0 Quindim", "🟡", "Brilha igual música nova descoberta na internet."},
@@ -882,10 +886,23 @@ public class MainActivity extends Activity {
             renderInvite();
             panelBox.addView(versionLabel());
             panelButton("Sair", new View.OnClickListener() {
-                @Override public void onClick(View v) { rede.desligar(); conta.sair(); paintBrand(); renderPanel(); }
+                @Override public void onClick(View v) {
+                    if (!conta.token().isEmpty()) cloud("/sair", null, null);
+                    leave();
+                }
+            });
+            if (!conta.token().isEmpty()) panelButton("Apagar minha conta", new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    new AlertDialog.Builder(MainActivity.this).setTitle("Apagar a conta do servidor?")
+                            .setMessage("Essa ação não pode ser desfeita.").setNegativeButton("Cancelar", null)
+                            .setPositiveButton("Apagar", new DialogInterface.OnClickListener() {
+                                @Override public void onClick(DialogInterface d, int w) { cloud("/apagar", null, null); }
+                            }).show();
+                }
             });
             return;
         }
+        if (!getString(R.string.servidor).isEmpty()) { renderCloudLogin(); return; }
         final boolean exists = conta.existe();
         paragraph(panelBox, exists ? "Entrar" : "Criar conta", 18, WHITE, true);
         paragraph(panelBox, "A conta fica somente neste celular. Se esquecer a senha, não há como recuperar.", 13, MUTED, false);
@@ -971,6 +988,77 @@ public class MainActivity extends Activity {
                         }).show();
             }
         });
+    }
+
+    private void leave() {
+        rede.desligar();
+        conta.sair();
+        paintBrand();
+        renderPanel();
+    }
+
+    private void renderCloudLogin() {
+        paragraph(panelBox, "Entrar ou criar conta", 18, WHITE, true);
+        paragraph(panelBox, "Sua conta fica no servidor do Somora. A senha não é enviada, só um código derivado dela.", 13, MUTED, false);
+        final EditText name = field("Nome de usuário", false), pass = field("Senha (mínimo 8 caracteres)", true);
+        panelBox.addView(name);
+        panelBox.addView(pass);
+        for (final String route : new String[]{"/entrar", "/criar"}) {
+            panelButton(route.equals("/entrar") ? "Entrar" : "Criar conta", new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    String n = name.getText().toString().trim().toLowerCase(Locale.US), s = pass.getText().toString();
+                    if (n.length() < 3 || s.length() < 8) { toast("Nome com 3 ou mais letras e senha com 8 ou mais"); return; }
+                    cloud(route, n, s);
+                }
+            });
+        }
+    }
+
+    private void cloud(final String route, final String name, final String password) {
+        final String server = getString(R.string.servidor), token = conta.token();
+        if (name != null) toast("Conectando...");
+        new Thread() {
+            @Override public void run() {
+                JSONObject answer = null;
+                String error = null;
+                try {
+                    JSONObject body = new JSONObject();
+                    if (name != null) body.put("nome", name).put("chave", Nuvem.chave(name, password));
+                    else body.put("token", token);
+                    answer = Nuvem.pedir(server, route, body);
+                } catch (java.net.UnknownHostException e) { error = "Sem internet ou servidor fora do ar";
+                } catch (Exception e) { error = e.getMessage(); }
+                final JSONObject ok = answer;
+                final String problem = error;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (route.equals("/sair")) return;
+                        if (ok == null) { toast(problem != null ? problem : "Não foi possível conectar"); return; }
+                        if (route.equals("/apagar")) { toast("Conta apagada"); leave(); return; }
+                        conta.entrouNaNuvem(ok.optString("nome"), ok.optString("token"));
+                        paintBrand();
+                        if (page.equals("Conta")) renderPanel();
+                    }
+                });
+            }
+        }.start();
+    }
+
+    // Temporizador para dormir
+    private final Runnable sleep = new Runnable() {
+        @Override public void run() { resumeAfterFocus = false; pause(); toast("Temporizador: música pausada"); }
+    };
+
+    private void sleepTimer() {
+        final int[] minutes = {0, 15, 30, 60};
+        new AlertDialog.Builder(this).setTitle("Parar a música em")
+                .setItems(new String[]{"Desligar temporizador", "15 minutos", "30 minutos", "1 hora"}, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int i) {
+                        handler.removeCallbacks(sleep);
+                        if (minutes[i] > 0) handler.postDelayed(sleep, minutes[i] * 60000L);
+                        toast(minutes[i] > 0 ? "Temporizador ligado" : "Temporizador desligado");
+                    }
+                }).show();
     }
 
     private void renderNetwork() {
@@ -1211,6 +1299,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         handler.removeCallbacks(tick);
+        handler.removeCallbacks(sleep);
         rede.desligar();
         unregisterReceiver(noisy);
         audio.abandonAudioFocus(focus);
