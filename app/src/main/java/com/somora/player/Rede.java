@@ -22,6 +22,8 @@ class Rede {
     interface Ouvinte { void mudou(); }
 
     final List<Remota> musicas = new ArrayList<>();
+    /** Celulares encontrados, mesmo os que não oferecem músicas. */
+    private final Map<String, Remota> pares = new HashMap<>();
     private final NsdManager nsd;
     private final WifiManager.MulticastLock lock;
     private final String aparelho = UUID.randomUUID().toString().substring(0, 8);
@@ -66,6 +68,7 @@ class Rede {
         if (!ativa) return;
         pararBusca();
         musicas.clear();
+        pares.clear();
         fila.clear();
         ouvinte.mudou();
         busca = new NsdManager.DiscoveryListener() {
@@ -107,6 +110,9 @@ class Rede {
             tela.post(new Runnable() {
                 public void run() {
                     if (!ativa) return;
+                    Remota par = new Remota();
+                    par.host = host; par.porta = porta;
+                    pares.put(host.getHostAddress() + ":" + porta, par);
                     for (Iterator<Remota> it = musicas.iterator(); it.hasNext();) {
                         Remota m = it.next();
                         if (m.host.equals(host) && m.porta == porta) it.remove();
@@ -122,6 +128,18 @@ class Rede {
         } catch (Exception ignored) {}
     }
 
+    int quantos() { return pares.size(); }
+
+    void conversar(final String autor, final String texto) {
+        final List<Remota> destinos = new ArrayList<>(pares.values());
+        new Thread() {
+            @Override public void run() {
+                for (Remota r : destinos)
+                    try { Protocolo.conversar(r.host, r.porta, autor, texto); } catch (Exception ignored) {}
+            }
+        }.start();
+    }
+
     private void pararBusca() {
         if (busca != null) try { nsd.stopServiceDiscovery(busca); } catch (Exception ignored) {}
         busca = null;
@@ -135,6 +153,7 @@ class Rede {
         servidor.parar();
         lock.release();
         musicas.clear();
+        pares.clear();
         fila.clear();
         resolvendo = false;
     }

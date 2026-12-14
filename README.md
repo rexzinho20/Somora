@@ -61,6 +61,7 @@ Cada versão leva o nome de um doce.
 
 | Versão | Doce | Novidades |
 |---|---|---|
+| 1.8.0 | Maria-mole | chat entre celulares no mesmo Wi-Fi |
 | 1.7.0 | Pé de Moleque | conta em servidor Cloudflare (opcional) e temporizador |
 | 1.6.0 | Pudim | visual novo e segredos escondidos no número da versão |
 | 1.5.0 | Leite Condensado | convide 3 amigos e ganhe VIP (tema dourado) por 2 meses |

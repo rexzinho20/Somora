@@ -20,6 +20,7 @@ class Protocolo {
         /** Só devolve algo para músicas que o dono escolheu oferecer. */
         InputStream abrir(String id) throws IOException;
         long tamanho(String id) throws IOException;
+        void mensagem(String autor, String texto);
     }
 
     static class Servidor {
@@ -64,6 +65,10 @@ class Protocolo {
                         out.writeUTF(corta(m.id)); out.writeUTF(corta(m.titulo)); out.writeUTF(corta(m.artista));
                         out.writeUTF(corta(m.autor)); out.writeUTF(corta(m.comentario)); out.writeInt(m.estrelas);
                     }
+                } else if (pedido.equals("CHAT")) {
+                    String autor = corta(in.readUTF()), texto = corta(in.readUTF());
+                    if (texto.trim().length() > 0) fonte.mensagem(autor, texto);
+                    out.writeBoolean(true);
                 } else if (pedido.equals("BAIXAR")) {
                     String id = in.readUTF();
                     long n = fonte.tamanho(id);
@@ -104,6 +109,13 @@ class Protocolo {
                 r.itens.add(m);
             }
             return r;
+        }
+    }
+
+    static void conversar(InetAddress host, int porta, String autor, String texto) throws IOException {
+        try (Socket s = conectar(host, porta)) {
+            enviar(s, "CHAT", corta(autor), corta(texto));
+            new DataInputStream(s.getInputStream()).readBoolean();
         }
     }
 

@@ -29,7 +29,7 @@ import java.util.*;
 public class MainActivity extends Activity {
     private static final int PICK_AUDIO = 10, REQ_AUDIO = 11;
     private static final String PIX = "9a23b376-80cd-4c68-9fcd-9a664666ed79";
-    private static final String[] PAGES = {"Músicas", "Online", "Recentes", "Favoritas", "Playlist", "Rede", "Conta", "Nos apoie"};
+    private static final String[] PAGES = {"Músicas", "Online", "Recentes", "Favoritas", "Playlist", "Rede", "Chat", "Conta", "Nos apoie"};
     private final int BG = Color.rgb(16,16,26), PANEL = Color.rgb(29,29,44);
     private int PURPLE = Color.rgb(124,92,252);
     private final int WHITE = Color.WHITE, MUTED = Color.rgb(170,170,190);
@@ -44,6 +44,8 @@ public class MainActivity extends Activity {
     private ScrollView panelScroll;
     private LinearLayout panelBox;
     private Conta conta;
+    private final ArrayList<String> messages = new ArrayList<>(); // só na memória
+    private String draft = "";
     private TextView brand;
     private static final String[] GRUPOS = {"Músicas", "Online", "Biblioteca", "Você"};
     private static final String[] ICONES = {"♫︎", "◎︎", "≣︎", "☺︎"};
@@ -125,7 +127,7 @@ public class MainActivity extends Activity {
         if (isVip()) PURPLE = Color.rgb(184,134,11); // tema dourado
         conta = new Conta(prefs);
         rede = new Rede(this, new Rede.Ouvinte() {
-            @Override public void mudou() { if (page.equals("Rede")) renderPanel(); }
+            @Override public void mudou() { if (page.equals("Rede") || page.equals("Chat")) renderPanel(); }
         });
         buildShell();
         registerReceiver(noisy, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
@@ -526,6 +528,7 @@ public class MainActivity extends Activity {
     /** Um segredo por versão, da mais nova para a mais antiga. */
     private void showEgg() {
         final String[][] eggs = {
+                {"1.8.0 Maria-mole", "☁️", "Papo mole também é bom."},
                 {"1.7.0 Pé de Moleque", "🥜", "Crocante por fora, com conta na nuvem por dentro."},
                 {"1.6.0 Pudim", "🍮", "O pudim treme, mas a música não para."},
                 {"1.5.0 Leite Condensado", "🥛", "Amigo bom é doce: divide o fone e a playlist."},
@@ -582,7 +585,7 @@ public class MainActivity extends Activity {
         adapter.notifyDataSetChanged();
 
         boolean isSupport = page.equals("Nos apoie");
-        boolean isPanel = page.equals("Rede") || page.equals("Conta");
+        boolean isPanel = page.equals("Rede") || page.equals("Chat") || page.equals("Conta");
         chips.setVisibility(group(page) >= 2 ? View.VISIBLE : View.GONE);
         for (int i = 0; i < bottom.getChildCount(); i++)
             ((TextView) bottom.getChildAt(i)).setTextColor(i == group(page) ? PURPLE : MUTED);
@@ -837,6 +840,11 @@ public class MainActivity extends Activity {
             private void check(String id) throws java.io.IOException {
                 if (!offered.contains(id)) throw new java.io.IOException("não oferecida");
             }
+            @Override public void mensagem(final String who, final String what) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() { addMessage(who, what); }
+                });
+            }
             @Override public java.io.InputStream abrir(String id) throws java.io.IOException {
                 check(id);
                 return getContentResolver().openInputStream(Uri.parse(id));
@@ -856,7 +864,9 @@ public class MainActivity extends Activity {
 
     private void renderPanel() {
         panelBox.removeAllViews();
-        if (page.equals("Conta")) renderAccount(); else renderNetwork();
+        if (page.equals("Conta")) renderAccount();
+        else if (page.equals("Chat")) renderChat();
+        else renderNetwork();
     }
 
     private EditText field(String hint, boolean password) {
@@ -1059,6 +1069,43 @@ public class MainActivity extends Activity {
                         toast(minutes[i] > 0 ? "Temporizador ligado" : "Temporizador desligado");
                     }
                 }).show();
+    }
+
+    private void addMessage(String who, String what) {
+        messages.add(who + ": " + what);
+        while (messages.size() > 100) messages.remove(0);
+        if (page.equals("Chat")) renderPanel();
+    }
+
+    private void renderChat() {
+        if (!conta.logado() || !rede.ativa()) {
+            paragraph(panelBox, "Para conversar, entre na sua conta e ligue a rede. O chat funciona entre celulares no mesmo Wi-Fi.", 14, MUTED, false);
+            panelButton(conta.logado() ? "Ir para Rede" : "Ir para Conta", new View.OnClickListener() {
+                @Override public void onClick(View v) { open(conta.logado() ? "Rede" : "Conta"); }
+            });
+            return;
+        }
+        paragraph(panelBox, rede.quantos() + " celular(es) por perto. As mensagens não são guardadas.", 13, MUTED, false);
+        for (String m : messages) paragraph(panelBox, m, 15, WHITE, false);
+        final EditText input = field("Mensagem", false);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(300)});
+        input.setText(draft);
+        input.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) { draft = s.toString(); }
+            public void afterTextChanged(Editable s) {}
+        });
+        panelBox.addView(input);
+        panelButton("Enviar", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String text = draft.trim();
+                if (text.isEmpty()) return;
+                if (rede.quantos() == 0) { toast("Ninguém por perto ainda"); return; }
+                draft = "";
+                rede.conversar(conta.nome(), text);
+                addMessage(conta.nome(), text);
+            }
+        });
     }
 
     private void renderNetwork() {
