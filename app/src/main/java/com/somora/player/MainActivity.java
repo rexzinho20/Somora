@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
     private final ArrayList<Track> online = new ArrayList<>(), kept = new ArrayList<>();
     private String onlineStatus = "";
     private int onlineRequest;
+    private boolean forYou;
     private final Runnable onlineSearch = new Runnable() {
         @Override public void run() { loadOnline(); }
     };
@@ -238,7 +239,9 @@ public class MainActivity extends Activity {
         header.addView(action);
         action.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (page.equals("Playlist")) addCurrentToPlaylist(); else pickAudio();
+                if (page.equals("Playlist")) addCurrentToPlaylist();
+                else if (page.equals("Online")) { forYou = !forYou; search.setText(""); handler.removeCallbacks(onlineSearch); loadOnline(); }
+                else pickAudio();
             }
         });
         root.addView(header);
@@ -531,6 +534,7 @@ public class MainActivity extends Activity {
     /** Um segredo por versão, da mais nova para a mais antiga. */
     private void showEgg() {
         final String[][] eggs = {
+                {"1.12.0 Olho de Sogra", "👀", "De olho no seu gosto, sem contar para ninguém."},
                 {"1.11.0 Bem-casado", "💍", "Palavra apertadinha cabe em qualquer lugar."},
                 {"1.10.0 Suspiro", "🤍", "De suspiro em suspiro, a mensagem chega."},
                 {"1.8.0 Maria-mole", "☁️", "Papo mole também é bom."},
@@ -600,8 +604,9 @@ public class MainActivity extends Activity {
         header.setVisibility(isList ? View.VISIBLE : View.GONE);
         list.setVisibility(isList ? View.VISIBLE : View.GONE);
         if (isPanel && !(page.equals("Conta") && panelBox.findFocus() != null)) renderPanel(); // não apaga o que está sendo digitado
-        action.setVisibility(page.equals("Músicas") || page.equals("Playlist") ? View.VISIBLE : View.GONE);
-        action.setText(page.equals("Playlist") ? "＋  Adicionar música atual" : "＋  Importar músicas");
+        action.setVisibility(page.equals("Músicas") || page.equals("Playlist") || page.equals("Online") ? View.VISIBLE : View.GONE);
+        action.setText(page.equals("Playlist") ? "＋  Adicionar música atual"
+                : page.equals("Online") ? (forYou ? "Ver músicas em alta" : "✨  Para você") : "＋  Importar músicas");
         empty.setVisibility(isList && visible.isEmpty() ? View.VISIBLE : View.GONE);
         empty.setText(page.equals("Online") ? onlineStatus : q.length() > 0 ? "Nada encontrado."
                 : page.equals("Músicas") ? "Sua biblioteca está vazia.\n\nPermita o acesso às músicas ou toque em “Importar músicas”."
@@ -657,7 +662,7 @@ public class MainActivity extends Activity {
             heart.setTextColor(fav ? PURPLE : WHITE);
             heart.setContentDescription(fav ? "Remover das favoritas" : "Favoritar");
             heart.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { toggle(favorites, t.uri); keep(t); save(); refresh(); }
+                @Override public void onClick(View v) { toggle(favorites, t.uri); learn(t, favorites.contains(t.uri) ? 3 : -3); keep(t); save(); refresh(); }
             });
             row.setPadding(0, dp(4), 0, dp(4));
             return row;
@@ -668,11 +673,16 @@ public class MainActivity extends Activity {
         final boolean inList = playlist.contains(t.uri);
         new AlertDialog.Builder(this).setTitle(t.name)
                 .setItems(new String[]{inList ? "Remover da playlist" : "Adicionar à playlist", "Compartilhar música",
-                        "Dar nota e comentar", offeredList().contains(t.uri) ? "Parar de oferecer na rede" : "Oferecer na rede"}, new DialogInterface.OnClickListener() {
+                        "Dar nota e comentar", offeredList().contains(t.uri) ? "Parar de oferecer na rede" : "Oferecer na rede",
+                        isOnline(t) ? "Baixar para ouvir sem internet" : "Sobre o arquivo"}, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         if (which == 1) { share(t); return; }
                         if (which == 2) { review(t); return; }
                         if (which == 3) { offer(t); return; }
+                        if (which == 4) {
+                            if (isOnline(t)) downloadOnline(t); else toast("Essa música já está no seu aparelho");
+                            return;
+                        }
                         toggle(playlist, t.uri);
                         keep(t);
                         save();
@@ -728,6 +738,8 @@ public class MainActivity extends Activity {
         if (!page.equals("Online")) return;
         final String q = search.getText().toString().trim();
         final int request = ++onlineRequest;
+        final List<String> tastes = forYou && q.length() == 0 ? topGenres() : new ArrayList<String>();
+        if (forYou && q.length() == 0 && tastes.isEmpty()) toast("Toque e favorite músicas do Online para eu conhecer seu gosto");
         online.clear();
         onlineStatus = "Carregando...";
         refresh();
@@ -735,33 +747,27 @@ public class MainActivity extends Activity {
             @Override public void run() {
                 final ArrayList<Track> found = new ArrayList<>();
                 String error = null;
-                java.net.HttpURLConnection c = null;
                 try {
-                    String url = API + (q.length() == 0 ? "trending?" : "search?query=" + Uri.encode(q) + "&") + "app_name=Somora&limit=50";
-                    c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
-                    c.setConnectTimeout(10000);
-                    c.setReadTimeout(15000);
-                    if (c.getResponseCode() != 200) throw new java.io.IOException();
-                    java.io.ByteArrayOutputStream body = new java.io.ByteArrayOutputStream();
-                    try (java.io.InputStream in = c.getInputStream()) {
-                        byte[] b = new byte[16384];
-                        int n;
-                        while ((n = in.read(b)) > 0) body.write(b, 0, n);
+                    JSONArray data = new JSONArray();
+                    if (q.length() > 0) data = getJson(API + "search?query=" + Uri.encode(q) + "&app_name=Somora&limit=50").getJSONArray("data");
+                    else if (tastes.isEmpty()) data = getJson(API + "trending?app_name=Somora&limit=50").getJSONArray("data");
+                    else for (String genre : tastes) { // mistura os gêneros favoritos com um pouco de novidade
+                        JSONArray part = getJson(API + "trending?app_name=Somora&limit=20&genre=" + Uri.encode(genre)).getJSONArray("data");
+                        for (int i = 0; i < part.length(); i++) data.put(part.getJSONObject(i));
                     }
-                    JSONArray data = new JSONObject(body.toString("UTF-8")).getJSONArray("data");
                     for (int i = 0; i < data.length(); i++) {
                         JSONObject o = data.getJSONObject(i);
                         JSONObject access = o.optJSONObject("access");
                         // pula faixas bloqueadas ou pagas
                         if (!o.optBoolean("is_streamable", true) || (access != null && !access.optBoolean("stream", true))) continue;
                         JSONObject user = o.optJSONObject("user");
+                        String genre = o.optString("genre", "");
+                        if (genre.length() > 0) prefs.edit().putString("genero:" + API + Uri.encode(o.getString("id")) + "/stream?app_name=Somora", genre).apply();
                         found.add(new Track(API + Uri.encode(o.getString("id")) + "/stream?app_name=Somora",
                                 o.optString("title", "Sem título"), user == null ? "Audius" : user.optString("name", "Audius")));
                     }
                 } catch (Exception e) {
                     error = "Não foi possível acessar o Audius.\nVerifique a internet e toque na aba Online de novo.";
-                } finally {
-                    if (c != null) c.disconnect();
                 }
                 final String problem = error;
                 runOnUiThread(new Runnable() {
@@ -770,6 +776,113 @@ public class MainActivity extends Activity {
                         online.addAll(found);
                         onlineStatus = problem != null ? problem : "Nada encontrado.";
                         refresh();
+                    }
+                });
+            }
+        }.start();
+    }
+
+    private static JSONObject getJson(String url) throws Exception {
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        try {
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(15000);
+            if (c.getResponseCode() != 200) throw new java.io.IOException();
+            java.io.ByteArrayOutputStream body = new java.io.ByteArrayOutputStream();
+            try (java.io.InputStream in = c.getInputStream()) {
+                byte[] b = new byte[16384];
+                int n;
+                while ((n = in.read(b)) > 0) body.write(b, 0, n);
+            }
+            return new JSONObject(body.toString("UTF-8"));
+        } finally { c.disconnect(); }
+    }
+
+    // Recomendação: conta no próprio aparelho quais gêneros você mais ouve.
+    private void learn(Track t, int points) {
+        String genre = prefs.getString("genero:" + t.uri, null);
+        if (genre == null) return;
+        prefs.edit().putInt("gosto:" + genre, Math.max(0, prefs.getInt("gosto:" + genre, 0) + points)).apply();
+    }
+
+    private List<String> topGenres() {
+        final ArrayList<Map.Entry<String, ?>> all = new ArrayList<Map.Entry<String, ?>>();
+        for (Map.Entry<String, ?> e : prefs.getAll().entrySet())
+            if (e.getKey().startsWith("gosto:") && (Integer) e.getValue() > 0) all.add(e);
+        Collections.sort(all, new Comparator<Map.Entry<String, ?>>() {
+            @Override public int compare(Map.Entry<String, ?> a, Map.Entry<String, ?> b) { return (Integer) b.getValue() - (Integer) a.getValue(); }
+        });
+        ArrayList<String> out = new ArrayList<>();
+        for (int i = 0; i < all.size() && i < 3; i++) out.add(all.get(i).getKey().substring(6));
+        return out;
+    }
+
+    /** Só baixa o que o artista liberou no Audius, no arquivo que ele publicou. */
+    private void downloadOnline(final Track t) {
+        if (!downloading.add(t.uri)) return;
+        toast("Verificando...");
+        new Thread() {
+            @Override public void run() {
+                String saved = null, problem = "O download falhou";
+                Uri pending = null;
+                java.io.File file = null;
+                java.net.HttpURLConnection c = null;
+                try {
+                    JSONObject o = getJson(t.uri.substring(0, t.uri.indexOf("/stream")) + "?app_name=Somora").getJSONObject("data");
+                    JSONObject d = o.optJSONObject("download");
+                    if (!o.optBoolean("is_downloadable") || d == null || !d.optString("url").startsWith("https://")) {
+                        problem = "O artista não liberou o download desta música";
+                        throw new java.io.IOException();
+                    }
+                    c = (java.net.HttpURLConnection) new java.net.URL(d.getString("url")).openConnection();
+                    c.setConnectTimeout(10000);
+                    c.setReadTimeout(30000);
+                    if (c.getResponseCode() != 200) throw new java.io.IOException();
+                    String type = c.getContentType() == null ? "audio/mpeg" : c.getContentType().split(";")[0].trim();
+                    String ext = type.contains("wav") ? ".wav" : type.contains("flac") ? ".flac" : type.contains("mp4") ? ".m4a" : ".mp3";
+                    if (!type.startsWith("audio/")) type = "audio/mpeg";
+                    String name = t.name.replaceAll("[^\\p{L}\\p{N} _-]", "").trim();
+                    if (name.length() > 60) name = name.substring(0, 60);
+                    name = (name.length() == 0 ? "musica" : name) + "-" + System.currentTimeMillis() + ext;
+                    java.io.OutputStream out;
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        ContentValues v = new ContentValues();
+                        v.put(MediaStore.Audio.Media.DISPLAY_NAME, name);
+                        v.put(MediaStore.Audio.Media.MIME_TYPE, type);
+                        v.put("relative_path", "Music/Somora");
+                        pending = getContentResolver().insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, v);
+                        out = getContentResolver().openOutputStream(pending);
+                    } else {
+                        file = new java.io.File(getExternalFilesDir(null), name);
+                        out = new java.io.FileOutputStream(file);
+                    }
+                    long total = 0;
+                    try (java.io.InputStream in = c.getInputStream(); java.io.OutputStream o2 = out) {
+                        byte[] b = new byte[32768];
+                        int n;
+                        while ((n = in.read(b)) > 0) {
+                            if ((total += n) > 200L * 1024 * 1024) throw new java.io.IOException();
+                            o2.write(b, 0, n);
+                        }
+                    }
+                    if (total == 0 || (c.getContentLength() > 0 && total != c.getContentLength())) throw new java.io.IOException();
+                    saved = (pending != null ? pending : Uri.fromFile(file)).toString();
+                } catch (Exception e) { // apaga o arquivo pela metade
+                    if (pending != null) getContentResolver().delete(pending, null, null);
+                    if (file != null) file.delete();
+                } finally {
+                    if (c != null) c.disconnect();
+                }
+                final String uri = saved, message = problem;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        downloading.remove(t.uri);
+                        if (uri == null) { toast(message); return; }
+                        imported.add(new Track(uri, t.name, t.artist));
+                        save();
+                        scanDevice();
+                        refresh();
+                        toast("Baixada! Está em Músicas");
                     }
                 });
             }
@@ -1336,6 +1449,7 @@ public class MainActivity extends Activity {
                     errorsInRow = 0;
                     recent.remove(t.uri);
                     recent.add(0, t.uri);
+                    learn(t, 1);
                     keep(t);
                     prefs.edit().putInt("tocadas", prefs.getInt("tocadas", 0) + 1).apply();
                     while (recent.size() > 30) recent.remove(recent.size() - 1);

@@ -130,14 +130,14 @@ class Rede {
 
     int quantos() { return pares.size(); }
 
-    private final Map<String, Set<String>> enviadas = new HashMap<>();
+    private final Map<String, Set<Long>> enviadas = new HashMap<>();
 
     /** Manda a cada celular o que ele ainda não recebeu. */
     void repassar(List<Malha.Msg> msgs) {
         for (Map.Entry<String, Remota> e : pares.entrySet()) {
-            Set<String> ja = enviadas.get(e.getKey());
-            if (ja == null) enviadas.put(e.getKey(), ja = Collections.synchronizedSet(new HashSet<String>()));
-            final Set<String> feitas = ja;
+            Set<Long> ja = enviadas.get(e.getKey());
+            if (ja == null) enviadas.put(e.getKey(), ja = Collections.synchronizedSet(new HashSet<Long>()));
+            final Set<Long> feitas = ja;
             final Remota r = e.getValue();
             final List<Malha.Msg> novas = new ArrayList<>();
             for (Malha.Msg m : msgs) if (!feitas.contains(m.id)) novas.add(m);

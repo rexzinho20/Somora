@@ -66,6 +66,7 @@ Cada versão leva o nome de um doce.
 
 | Versão | Doce | Novidades |
 |---|---|---|
+| 1.12.0 | Olho de Sogra | recomendações "Para você" e download das músicas liberadas pelos artistas |
 | 1.11.0 | Bem-casado | mensagens comprimidas de até 250 caracteres; sala pela internet removida |
 | 1.10.0 | Suspiro | malha por Bluetooth e Wi-Fi, segundo plano com notificação, Android 5.0 |
 | 1.8.0 | Maria-mole | chat entre celulares no mesmo Wi-Fi |

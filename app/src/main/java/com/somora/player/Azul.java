@@ -12,7 +12,7 @@ class Azul {
 
     private final Malha malha;
     private final Chegada chegada;
-    private final Map<String, Set<String>> enviadas = new HashMap<>();
+    private final Map<String, Set<Long>> enviadas = new HashMap<>();
     private BluetoothServerSocket escuta;
     private volatile boolean ligado;
 
@@ -55,7 +55,7 @@ class Azul {
     }
 
     private void enviar(BluetoothDevice d) {
-        Set<String> ja = enviadas.get(d.getAddress());
+        Set<Long> ja = enviadas.get(d.getAddress());
         if (ja == null) enviadas.put(d.getAddress(), ja = new HashSet<>());
         List<Malha.Msg> novas = new ArrayList<>();
         for (Malha.Msg m : malha.paraRepassar()) if (!ja.contains(m.id)) novas.add(m);
