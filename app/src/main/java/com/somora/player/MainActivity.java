@@ -132,8 +132,11 @@ public class MainActivity extends Activity {
         buildShell();
         registerReceiver(noisy, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
         handler.post(tick);
+        Servico.app = this;
+        handler.post(relay);
         refresh();
-        if (!hasPermission()) requestPermissions(new String[]{permission()}, REQ_AUDIO);
+        if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{permission(), "android.permission.POST_NOTIFICATIONS"}, REQ_AUDIO);
+        else if (!hasPermission()) requestPermissions(new String[]{permission()}, REQ_AUDIO);
     }
 
     @Override protected void onResume() {
@@ -145,7 +148,7 @@ public class MainActivity extends Activity {
         return Build.VERSION.SDK_INT >= 33 ? "android.permission.READ_MEDIA_AUDIO" : Manifest.permission.READ_EXTERNAL_STORAGE;
     }
 
-    private boolean hasPermission() { return checkSelfPermission(permission()) == PackageManager.PERMISSION_GRANTED; }
+    private boolean hasPermission() { return Build.VERSION.SDK_INT < 23 || checkSelfPermission(permission()) == PackageManager.PERMISSION_GRANTED; }
 
     @Override public void onRequestPermissionsResult(int r, String[] p, int[] g) {
         if (r == REQ_AUDIO) scanDevice();
@@ -528,6 +531,7 @@ public class MainActivity extends Activity {
     /** Um segredo por versão, da mais nova para a mais antiga. */
     private void showEgg() {
         final String[][] eggs = {
+                {"1.10.0 Suspiro", "🤍", "De suspiro em suspiro, a mensagem chega."},
                 {"1.8.0 Maria-mole", "☁️", "Papo mole também é bom."},
                 {"1.7.0 Pé de Moleque", "🥜", "Crocante por fora, com conta na nuvem por dentro."},
                 {"1.6.0 Pudim", "🍮", "O pudim treme, mas a música não para."},
@@ -840,11 +844,7 @@ public class MainActivity extends Activity {
             private void check(String id) throws java.io.IOException {
                 if (!offered.contains(id)) throw new java.io.IOException("não oferecida");
             }
-            @Override public void mensagem(final String who, final String what) {
-                runOnUiThread(new Runnable() {
-                    @Override public void run() { addMessage(who, what); }
-                });
-            }
+            @Override public void malha(Malha.Msg m) { arrived(m); }
             @Override public java.io.InputStream abrir(String id) throws java.io.IOException {
                 check(id);
                 return getContentResolver().openInputStream(Uri.parse(id));
@@ -1001,7 +1001,7 @@ public class MainActivity extends Activity {
     }
 
     private void leave() {
-        rede.desligar();
+        stopNetwork();
         conta.sair();
         paintBrand();
         renderPanel();
@@ -1071,24 +1071,107 @@ public class MainActivity extends Activity {
                 }).show();
     }
 
+    private final Malha mesh = new Malha();
+    private volatile javax.crypto.spec.SecretKeySpec groupKey;
+    private Azul blue;
+    private final Runnable relay = new Runnable() {
+        @Override public void run() {
+            if (rede.ativa()) rede.repassar(mesh.paraRepassar());
+            handler.postDelayed(this, 5000);
+        }
+    };
+
+    /** Chamado pelas threads de Wi-Fi e Bluetooth. */
+    private void arrived(final Malha.Msg m) {
+        if (mesh.receber(m)) runOnUiThread(new Runnable() {
+            @Override public void run() { addMessage(m.autor, m.corpo); }
+        });
+    }
+
     private void addMessage(String who, String what) {
+        if (what.startsWith("*")) {
+            what = groupKey == null ? null : Malha.decifrar(groupKey, what);
+            if (what == null) return; // é de outro grupo: só repassamos
+        }
         messages.add(who + ": " + what);
         while (messages.size() > 100) messages.remove(0);
         if (page.equals("Chat")) renderPanel();
     }
 
+    private boolean bluetoothAllowed() {
+        return Build.VERSION.SDK_INT < 31 || checkSelfPermission("android.permission.BLUETOOTH_CONNECT") == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void startBluetooth() {
+        if (!bluetoothAllowed()) { requestPermissions(new String[]{"android.permission.BLUETOOTH_CONNECT"}, 12); return; }
+        if (blue == null) blue = new Azul(mesh, new Azul.Chegada() {
+            @Override public void chegou(Malha.Msg m) { arrived(m); }
+        });
+        toast(blue.ligar() ? "Bluetooth na malha" : "Ligue o Bluetooth para usar a malha");
+    }
+
+    private void stopNetwork() {
+        rede.desligar();
+        if (blue != null) { blue.desligar(); blue = null; }
+        updateService();
+    }
+
+    private void updateService() {
+        boolean needed = isPlaying() || rede.ativa() || blue != null || (current != null && player != null);
+        Servico.atualizar(this, needed, current == null ? "Malha ligada" : current.name);
+    }
+
+    void comando(String action) {
+        if (action.equals("tocar")) togglePlay();
+        else if (action.equals("proxima")) next(false);
+        else previous();
+    }
+
     private void renderChat() {
-        if (!conta.logado() || !rede.ativa()) {
-            paragraph(panelBox, "Para conversar, entre na sua conta e ligue a rede. O chat funciona entre celulares no mesmo Wi-Fi.", 14, MUTED, false);
-            panelButton(conta.logado() ? "Ir para Rede" : "Ir para Conta", new View.OnClickListener() {
-                @Override public void onClick(View v) { open(conta.logado() ? "Rede" : "Conta"); }
+        if (!conta.logado()) {
+            paragraph(panelBox, "Entre na sua conta para conversar.", 14, MUTED, false);
+            panelButton("Ir para Conta", new View.OnClickListener() {
+                @Override public void onClick(View v) { open("Conta"); }
             });
             return;
         }
-        paragraph(panelBox, rede.quantos() + " celular(es) por perto. As mensagens não são guardadas.", 13, MUTED, false);
+        panelButton("Sala pela internet", new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, SalaActivity.class)); }
+        });
+        paragraph(panelBox, "Malha por perto: as mensagens pulam entre celulares pareados por Bluetooth ou no mesmo Wi-Fi, por até " + Malha.PULOS + " pulos.", 13, MUTED, false);
+        panelButton(rede.ativa() || blue != null ? "Desligar a malha" : "Ligar a malha", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (rede.ativa() || blue != null) stopNetwork();
+                else {
+                    try { offeredList(); rede.ligar(source()); } catch (Exception e) { toast("Wi-Fi indisponível"); }
+                    startBluetooth();
+                    updateService();
+                }
+                renderPanel();
+            }
+        });
+        if (rede.ativa() && blue == null) panelButton("Ativar Bluetooth na malha", new View.OnClickListener() {
+            @Override public void onClick(View v) { startBluetooth(); updateService(); renderPanel(); }
+        });
+        panelButton(groupKey == null ? "Definir senha do grupo" : "Trocar senha do grupo", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                final EditText pass = field("Mesma senha para todo o grupo", true);
+                new AlertDialog.Builder(MainActivity.this).setTitle("Senha do grupo").setView(pass)
+                        .setPositiveButton("Usar", new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface d, int w) {
+                                try {
+                                    String s = pass.getText().toString();
+                                    groupKey = s.isEmpty() ? null : Malha.chave(s);
+                                } catch (Exception e) { toast("Não foi possível usar a senha"); }
+                                renderPanel();
+                            }
+                        }).show();
+            }
+        });
+        paragraph(panelBox, groupKey == null ? "Sem senha: qualquer pessoa na malha pode ler." : "🔒 Com senha: quem só repassa não lê.", 13, WHITE, false);
         for (String m : messages) paragraph(panelBox, m, 15, WHITE, false);
         final EditText input = field("Mensagem", false);
-        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(300)});
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(200)});
         input.setText(draft);
         input.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
@@ -1100,10 +1183,12 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) {
                 String text = draft.trim();
                 if (text.isEmpty()) return;
-                if (rede.quantos() == 0) { toast("Ninguém por perto ainda"); return; }
-                draft = "";
-                rede.conversar(conta.nome(), text);
-                addMessage(conta.nome(), text);
+                if (!rede.ativa() && blue == null) { toast("Ligue a malha primeiro"); return; }
+                try {
+                    String body = groupKey == null ? text : Malha.cifrar(groupKey, text);
+                    draft = "";
+                    addMessage(mesh.criar(conta.nome(), body).autor, body);
+                } catch (Exception e) { toast("Não foi possível enviar"); }
             }
         });
     }
@@ -1285,6 +1370,7 @@ public class MainActivity extends Activity {
         resumeAfterFocus = false;
         player.start();
         setPlayIcon("⏸︎");
+        updateService();
     }
 
     private boolean isPlaying() { return player != null && prepared && player.isPlaying(); }
@@ -1340,14 +1426,17 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() {
         if (fullPlayer.getVisibility() == View.VISIBLE) fullPlayer.setVisibility(View.GONE);
         else if (!page.equals(PAGES[0])) { page = PAGES[0]; refresh(); }
-        else if (isPlaying()) moveTaskToBack(true);
+        else if (isPlaying() || rede.ativa() || blue != null) moveTaskToBack(true);
         else super.onBackPressed();
     }
 
     @Override protected void onDestroy() {
         handler.removeCallbacks(tick);
         handler.removeCallbacks(sleep);
-        rede.desligar();
+        handler.removeCallbacks(relay);
+        if (blue != null) blue.desligar();
+        Servico.app = null;
+        Servico.atualizar(this, false, "");
         unregisterReceiver(noisy);
         audio.abandonAudioFocus(focus);
         release();

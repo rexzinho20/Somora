@@ -130,14 +130,27 @@ class Rede {
 
     int quantos() { return pares.size(); }
 
-    void conversar(final String autor, final String texto) {
-        final List<Remota> destinos = new ArrayList<>(pares.values());
-        new Thread() {
-            @Override public void run() {
-                for (Remota r : destinos)
-                    try { Protocolo.conversar(r.host, r.porta, autor, texto); } catch (Exception ignored) {}
-            }
-        }.start();
+    private final Map<String, Set<String>> enviadas = new HashMap<>();
+
+    /** Manda a cada celular o que ele ainda não recebeu. */
+    void repassar(List<Malha.Msg> msgs) {
+        for (Map.Entry<String, Remota> e : pares.entrySet()) {
+            Set<String> ja = enviadas.get(e.getKey());
+            if (ja == null) enviadas.put(e.getKey(), ja = Collections.synchronizedSet(new HashSet<String>()));
+            final Set<String> feitas = ja;
+            final Remota r = e.getValue();
+            final List<Malha.Msg> novas = new ArrayList<>();
+            for (Malha.Msg m : msgs) if (!feitas.contains(m.id)) novas.add(m);
+            if (novas.isEmpty()) continue;
+            new Thread() {
+                @Override public void run() {
+                    try {
+                        Protocolo.repassar(r.host, r.porta, novas);
+                        for (Malha.Msg m : novas) feitas.add(m.id);
+                    } catch (Exception ignored) {}
+                }
+            }.start();
+        }
     }
 
     private void pararBusca() {
