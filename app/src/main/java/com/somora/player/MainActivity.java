@@ -47,8 +47,8 @@ public class MainActivity extends Activity {
     private final ArrayList<String> messages = new ArrayList<>(); // só na memória
     private String draft = "";
     private TextView brand;
-    private static final String[] GRUPOS = {"Músicas", "Online", "Biblioteca", "Você"};
-    private static final String[] ICONES = {"♫︎", "◎︎", "≣︎", "☺︎"};
+    private static final String[] GRUPOS = {"Músicas", "Online", "Vídeos", "Biblioteca", "Você"};
+    private static final String[] ICONES = {"♫︎", "◎︎", "▷︎", "≣︎", "☺︎"};
     private LinearLayout bottom, fullPlayer;
     private HorizontalScrollView chips;
     private TextView miniPlay, miniCover, bigCover, bigTitle, bigArtist, bigHeart;
@@ -290,7 +290,10 @@ public class MainActivity extends Activity {
             t.setGravity(Gravity.CENTER);
             t.setPadding(0, dp(6), 0, dp(8));
             t.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { open(g == 0 ? "Músicas" : g == 1 ? "Online" : g == 2 ? "Recentes" : "Conta"); }
+                @Override public void onClick(View v) {
+                    if (g == 2) { pause(); startActivity(new Intent(MainActivity.this, VideosActivity.class)); }
+                    else open(g == 0 ? "Músicas" : g == 1 ? "Online" : g == 3 ? "Recentes" : "Conta");
+                }
             });
             bottom.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
         }
@@ -534,6 +537,7 @@ public class MainActivity extends Activity {
     /** Um segredo por versão, da mais nova para a mais antiga. */
     private void showEgg() {
         final String[][] eggs = {
+                {"1.13.0 Maçã do Amor", "🍎", "Um vídeo de cada vez, e a lista tem fim."},
                 {"1.12.0 Olho de Sogra", "👀", "De olho no seu gosto, sem contar para ninguém."},
                 {"1.11.0 Bem-casado", "💍", "Palavra apertadinha cabe em qualquer lugar."},
                 {"1.10.0 Suspiro", "🤍", "De suspiro em suspiro, a mensagem chega."},
@@ -597,7 +601,7 @@ public class MainActivity extends Activity {
         boolean isPanel = page.equals("Rede") || page.equals("Chat") || page.equals("Conta");
         chips.setVisibility(group(page) >= 2 ? View.VISIBLE : View.GONE);
         for (int i = 0; i < bottom.getChildCount(); i++)
-            ((TextView) bottom.getChildAt(i)).setTextColor(i == group(page) ? PURPLE : MUTED);
+            ((TextView) bottom.getChildAt(i)).setTextColor(i == (group(page) < 2 ? group(page) : group(page) + 1) ? PURPLE : MUTED);
         boolean isList = !isSupport && !isPanel;
         support.setVisibility(isSupport ? View.VISIBLE : View.GONE);
         panelScroll.setVisibility(isPanel ? View.VISIBLE : View.GONE);

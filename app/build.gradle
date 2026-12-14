@@ -10,7 +10,7 @@ android {
         applicationId 'com.somora.player'
         minSdk 21
         targetSdk 35
-        versionCode 12
-        versionName '1.12.0 Olho de Sogra'
+        versionCode 13
+        versionName '1.13.0 Maçã do Amor'
     }
 }

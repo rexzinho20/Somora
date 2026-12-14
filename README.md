@@ -45,7 +45,8 @@ Na aba **Actions**, abra **Gerar app de computador** e baixe **Somora-Windows** 
 - **As músicas não passam por servidor próprio.** As contas podem usar um [servidor no Cloudflare](servidor/README.md), se configurado, que guarda o nome de usuário e um resumo da senha; a conta pode ser apagada no app. A internet é usada pela aba Online, que acessa o [Audius](https://audius.co) (ele recebe o que você busca e toca ali), e pela aba Rede, que recusa conexões de fora da rede local.
 - A Rede começa desligada e oferece apenas as músicas que você escolher.
 - A transferência na rede local não é criptografada. Use um Wi-Fi de confiança.
-- Sem anúncios. A conta é opcional e só é necessária para a aba Rede.
+- A aba Vídeos usa o player do TikTok, que recebe dados de navegação e pode mostrar conteúdo próprio dele. O Somora não é afiliado ao TikTok.
+- Sem anúncios do Somora. A conta é opcional e só é necessária para a aba Rede.
 - Sem servidor configurado, a conta fica só no aparelho.
 - Todo o código está aqui para qualquer pessoa conferir.
 
@@ -66,6 +67,7 @@ Cada versão leva o nome de um doce.
 
 | Versão | Doce | Novidades |
 |---|---|---|
+| 1.13.0 | Maçã do Amor | aba Vídeos com o player oficial do TikTok |
 | 1.12.0 | Olho de Sogra | recomendações "Para você" e download das músicas liberadas pelos artistas |
 | 1.11.0 | Bem-casado | mensagens comprimidas de até 250 caracteres; sala pela internet removida |
 | 1.10.0 | Suspiro | malha por Bluetooth e Wi-Fi, segundo plano com notificação, Android 5.0 |
