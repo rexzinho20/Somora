@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
     private String draft = "";
     private TextView brand;
     private static final String[] GRUPOS = {"Músicas", "Online", "Vídeos", "Biblioteca", "Você"};
-    private static final String[] ICONES = {"♫︎", "◎︎", "▷︎", "≣︎", "☺︎"};
+    private static final String[] ICONES = {"musica", "online", "video", "biblioteca", "pessoa"};
     private LinearLayout bottom, fullPlayer;
     private HorizontalScrollView chips;
     private TextView miniPlay, miniCover, bigCover, bigTitle, bigArtist, bigHeart;
@@ -136,6 +136,7 @@ public class MainActivity extends Activity {
         Servico.app = this;
         handler.post(relay);
         refresh();
+        welcome();
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{permission(), "android.permission.POST_NOTIFICATIONS"}, REQ_AUDIO);
         else if (!hasPermission()) requestPermissions(new String[]{permission()}, REQ_AUDIO);
     }
@@ -286,7 +287,10 @@ public class MainActivity extends Activity {
         bottom = new LinearLayout(this);
         for (int i = 0; i < GRUPOS.length; i++) {
             final int g = i;
-            TextView t = text(ICONES[i] + "\n" + GRUPOS[i], 12, MUTED, false);
+            TextView t = text(GRUPOS[i], 11, MUTED, false);
+            t.setCompoundDrawablePadding(dp(3));
+            icon(t, ICONES[i], MUTED, 22, true);
+            ripple(t);
             t.setGravity(Gravity.CENTER);
             t.setPadding(0, dp(6), 0, dp(8));
             t.setOnClickListener(new View.OnClickListener() {
@@ -340,8 +344,9 @@ public class MainActivity extends Activity {
     }
 
     private void setPlayIcon(String s) {
-        if (playButton != null) playButton.setText(s);
-        if (miniPlay != null) miniPlay.setText(s);
+        String name = s.startsWith("⏸") ? "pausar" : "tocar";
+        if (playButton != null) icon(playButton, name, WHITE, 40, true);
+        if (miniPlay != null) icon(miniPlay, name, WHITE, 26, true);
     }
 
     private View buildMiniPlayer() {
@@ -361,7 +366,9 @@ public class MainActivity extends Activity {
         info.addView(nowTitle);
         info.addView(nowArtist);
         row.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
-        miniPlay = text("▶︎", 24, WHITE, false);
+        miniPlay = text("", 1, WHITE, false);
+        icon(miniPlay, "tocar", WHITE, 26, true);
+        ripple(miniPlay);
         miniPlay.setPadding(dp(14), dp(8), dp(14), dp(8));
         miniPlay.setContentDescription("Tocar ou pausar");
         miniPlay.setOnClickListener(new View.OnClickListener() {
@@ -481,9 +488,8 @@ public class MainActivity extends Activity {
     }
 
     private void paintModes() {
-        shuffleButton.setTextColor(shuffle ? PURPLE : MUTED);
-        repeatButton.setTextColor(repeat > 0 ? PURPLE : MUTED);
-        repeatButton.setText(repeat == 2 ? "🔂︎" : "🔁︎");
+        icon(shuffleButton, "aleatorio", shuffle ? PURPLE : MUTED, 26, true);
+        icon(repeatButton, repeat == 2 ? "repetir1" : "repetir", repeat > 0 ? PURPLE : MUTED, 26, true);
     }
 
     private ScrollView buildSupport() {
@@ -537,7 +543,7 @@ public class MainActivity extends Activity {
     /** Um segredo por versão, da mais nova para a mais antiga. */
     private void showEgg() {
         final String[][] eggs = {
-                {"1.14.0 Churros", "🥨", "Só mais um? Churros pode, vídeo a gente vê depois."},
+                {"1.15.0 Romeu e Julieta", "🧀", "Queijo com goiabada: música com bom acabamento."},
                 {"1.13.0 Maçã do Amor", "🍎", "Um vídeo de cada vez, e a lista tem fim."},
                 {"1.12.0 Olho de Sogra", "👀", "De olho no seu gosto, sem contar para ninguém."},
                 {"1.11.0 Bem-casado", "💍", "Palavra apertadinha cabe em qualquer lugar."},
@@ -602,7 +608,12 @@ public class MainActivity extends Activity {
         boolean isPanel = page.equals("Rede") || page.equals("Chat") || page.equals("Conta");
         chips.setVisibility(group(page) >= 2 ? View.VISIBLE : View.GONE);
         for (int i = 0; i < bottom.getChildCount(); i++)
-            ((TextView) bottom.getChildAt(i)).setTextColor(i == (group(page) < 2 ? group(page) : group(page) + 1) ? PURPLE : MUTED);
+            {
+            TextView tab = (TextView) bottom.getChildAt(i);
+            int color = i == (group(page) < 2 ? group(page) : group(page) + 1) ? PURPLE : MUTED;
+            tab.setTextColor(color);
+            icon(tab, ICONES[i], color, 22, true);
+        }
         boolean isList = !isSupport && !isPanel;
         support.setVisibility(isSupport ? View.VISIBLE : View.GONE);
         panelScroll.setVisibility(isPanel ? View.VISIBLE : View.GONE);
@@ -1641,6 +1652,30 @@ public class MainActivity extends Activity {
         return t;
     }
 
+    /** Ícone desenhado, na cor e no tamanho pedidos. */
+    private void icon(TextView v, String name, int color, int size, boolean top) {
+        android.graphics.drawable.Drawable d = getDrawable(getResources().getIdentifier("ic_" + name, "drawable", getPackageName())).mutate();
+        d.setTint(color);
+        d.setBounds(0, 0, dp(size), dp(size));
+        v.setCompoundDrawables(null, d, null, null);
+        v.setGravity(Gravity.CENTER);
+    }
+
+    /** Resposta visual ao toque. */
+    private void ripple(View v) {
+        android.util.TypedValue out = new android.util.TypedValue();
+        getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, out, true);
+        v.setBackgroundResource(out.resourceId);
+    }
+
+    private void welcome() {
+        if (prefs.getBoolean("boas_vindas", false)) return;
+        prefs.edit().putBoolean("boas_vindas", true).apply();
+        new AlertDialog.Builder(this).setTitle("Bem-vindo ao Somora")
+                .setMessage("Músicas: as do seu celular.\nOnline: artistas do Audius.\nVídeos: os links do TikTok que você guardar.\n\nSegure o dedo em uma música para ver mais opções.")
+                .setPositiveButton("Começar", null).show();
+    }
+
     private void paragraph(LinearLayout box, String s, int size, int color, boolean bold) {
         TextView t = text(s, size, color, bold);
         t.setPadding(0, 0, 0, dp(12));
@@ -1653,6 +1688,10 @@ public class MainActivity extends Activity {
         t.setPadding(0, dp(6), 0, dp(6));
         t.setContentDescription(label);
         t.setOnClickListener(click);
+        String name = symbol.startsWith("⏮") ? "anterior" : symbol.startsWith("⏭") ? "proxima" : symbol.startsWith("▶") ? "tocar" : null;
+        if (name != null) { t.setText(""); t.setTextSize(1); icon(t, name, WHITE, name.equals("tocar") ? 40 : 30, true); }
+        else if (label.equals("Ordem aleatória") || label.equals("Repetir")) { t.setText(""); t.setTextSize(1); }
+        ripple(t);
         bar.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
         return t;
     }

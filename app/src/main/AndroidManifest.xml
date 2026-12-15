@@ -34,8 +34,6 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
-        <activity android:name=".YouTubeActivity" android:exported="false"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
         <service android:name=".Servico" android:exported="false" android:foregroundServiceType="mediaPlayback" />
     </application>
 </manifest>

@@ -20,6 +20,8 @@
 
 ## Baixar
 
+**Site de download:** https://somora.somora.workers.dev
+
 **[Baixe a versão mais recente em Releases](https://github.com/rexzinho20/Somora/releases/latest)** para Android, Windows ou Linux.
 
 ## Como gerar o APK
@@ -46,9 +48,8 @@ Na aba **Actions**, abra **Gerar app de computador** e baixe **Somora-Windows** 
 - A Rede começa desligada e oferece apenas as músicas que você escolher.
 - A transferência na rede local não é criptografada. Use um Wi-Fi de confiança.
 - A aba Vídeos usa o player do TikTok, que recebe dados de navegação e pode mostrar conteúdo próprio dele. O Somora não é afiliado ao TikTok.
-- O YouTube abre como o próprio site, com os anúncios, os termos e a coleta de dados dele. O Somora não é afiliado ao YouTube.
 - Sem anúncios do Somora. A conta é opcional e só é necessária para a aba Rede.
-- Sem servidor configurado, a conta fica só no aparelho.
+- A conta fica em um servidor no Cloudflare ([detalhes](servidor/README.md)): nome de usuário e um resumo da senha, que não sai do celular. A conta pode ser apagada no app.
 - Todo o código está aqui para qualquer pessoa conferir.
 
 | Permissão | Para quê |
@@ -68,7 +69,7 @@ Cada versão leva o nome de um doce.
 
 | Versão | Doce | Novidades |
 |---|---|---|
-| 1.14.0 | Churros | YouTube Shorts dentro do app, com lembrete de pausa |
+| 1.15.0 | Romeu e Julieta | ícones novos, conta no Cloudflare e site de download; YouTube removido |
 | 1.13.0 | Maçã do Amor | aba Vídeos com o player oficial do TikTok |
 | 1.12.0 | Olho de Sogra | recomendações "Para você" e download das músicas liberadas pelos artistas |
 | 1.11.0 | Bem-casado | mensagens comprimidas de até 250 caracteres; sala pela internet removida |
