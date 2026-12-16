@@ -42,6 +42,6 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.5.0 arquivos/* -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Somora 1.5.0 Leite Condensado" \
-            --notes "Android: Somora-Android.apk (versão de teste; desinstale a anterior antes). Windows: Somora-Windows.exe. Linux: Somora-Linux.AppImage (use chmod +x). No computador ainda não há conta, VIP nem Rede."
+          gh release create v1.16.0 arquivos/* -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Somora 1.16.0 Pão de Mel" \
+            --notes "Android: Somora-Android.apk (versão de teste; desinstale a anterior antes). Para usar é preciso criar uma conta com Gmail. Mensagens e músicas enviadas somem em 12 dias. Windows: Somora-Windows.exe. Linux: Somora-Linux.AppImage (use chmod +x). No computador ainda não há conta nem mensagens."
