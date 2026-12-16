@@ -48,8 +48,9 @@ Na aba **Actions**, abra **Gerar app de computador** e baixe **Somora-Windows** 
 - A Rede começa desligada e oferece apenas as músicas que você escolher.
 - A transferência na rede local não é criptografada. Use um Wi-Fi de confiança.
 - A aba Vídeos usa o player do TikTok, que recebe dados de navegação e pode mostrar conteúdo próprio dele. O Somora não é afiliado ao TikTok.
-- Sem anúncios do Somora. A conta é opcional e só é necessária para a aba Rede.
-- A conta fica em um servidor no Cloudflare ([detalhes](servidor/README.md)): nome de usuário e um resumo da senha, que não sai do celular. A conta pode ser apagada no app.
+- Sem anúncios do Somora. **Desde a 1.16 é preciso criar uma conta com Gmail e senha** para usar o app.
+- A conta fica em um servidor no Cloudflare ([detalhes](servidor/README.md)): nome de usuário, um resumo do Gmail (o endereço em si não é guardado) e um resumo da senha, que não sai do celular. **O Gmail não é confirmado por e-mail.** A conta pode ser apagada no app.
+- **Mensagens e músicas enviadas a outros usuários ficam no servidor e são apagadas em 12 dias** (ou antes, se você apagar). Cada música tem até 10 MB. Envie só o que você tem direito de compartilhar; o app não consegue verificar direitos autorais.
 - Todo o código está aqui para qualquer pessoa conferir.
 
 | Permissão | Para quê |
@@ -69,6 +70,7 @@ Cada versão leva o nome de um doce.
 
 | Versão | Doce | Novidades |
 |---|---|---|
+| 1.16.0 | Pão de Mel | conta com Gmail obrigatória, mensagens e músicas entre usuários (somem em 12 dias), visual novo e menu Ajustes |
 | 1.15.0 | Romeu e Julieta | ícones novos, conta no Cloudflare e site de download; YouTube removido |
 | 1.13.0 | Maçã do Amor | aba Vídeos com o player oficial do TikTok |
 | 1.12.0 | Olho de Sogra | recomendações "Para você" e download das músicas liberadas pelos artistas |

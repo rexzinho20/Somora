@@ -1,8 +1,11 @@
-// Somora no Cloudflare: site de download (GET /) e contas (POST /criar, /entrar, /sair, /apagar).
-// Guarda só um resumo (hash) de uma chave derivada da senha no celular. Banco D1 ligado como DB.
+// Somora no Cloudflare: site de download (GET /), contas por Gmail, mensagens e músicas entre usuários.
+// Tudo que é enviado some em 12 dias. D1 guarda contas e mensagens (DB); KV guarda os arquivos (ARQUIVOS).
 // Sem crases nem cifrão-chave neste arquivo: ele é publicado por script.
 
 const HORA = 3600e3;
+const DIA = 24 * HORA;
+const VALIDADE = 12 * DIA;
+const LIMITE_ARQUIVO = 10 * 1024 * 1024;
 const REPO = 'https://github.com/rexzinho20/Somora';
 
 const PAGINA = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">' +
@@ -25,7 +28,7 @@ const PAGINA = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">' 
 '<p><b>Windows:</b> como o programa não é assinado, o SmartScreen pode avisar. Toque em Mais informações e depois em Executar assim mesmo.</p>' +
 '<p><b>Linux:</b> rode chmod +x Somora-Linux.AppImage antes de abrir.</p></div>' +
 '<p>Todo o código é aberto: <a href="' + REPO + '">veja no GitHub</a> e confira as <a href="' + REPO + '/releases">versões</a>.</p>' +
-'<footer>Criado por Arthur. A conta é opcional e guarda só o nome de usuário e um resumo da senha.</footer></main></body></html>';
+'<footer>Criado por Arthur. Para usar é preciso criar uma conta com Gmail. Guardamos só um resumo do Gmail e da senha.</footer></main></body></html>';
 
 const CABECALHOS = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
 const resposta = (status, corpo) => new Response(JSON.stringify(corpo), { status, headers: Object.assign({ 'content-type': 'application/json' }, CABECALHOS) });
@@ -33,14 +36,51 @@ const hex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart
 const aleatorio = n => hex(crypto.getRandomValues(new Uint8Array(n)));
 const resumo = async texto => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto)));
 
+// O Gmail ignora pontos e o que vem depois do + : tratamos tudo como o mesmo endereço.
+function normalizarEmail(e) {
+  const m = /^([a-z0-9.+]{3,60})@(gmail|googlemail)\.com$/.exec(String(e || '').trim().toLowerCase());
+  if (!m) return null;
+  const local = m[1].split('+')[0].replace(/\./g, '');
+  return local.length >= 3 ? local + '@gmail.com' : null;
+}
+
+// Só aceita arquivos que parecem áudio de verdade.
+function tipoDeAudio(b) {
+  const t = n => String.fromCharCode.apply(null, b.slice(n, n + 4));
+  if (t(0).slice(0, 3) === 'ID3' || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)) return 'audio/mpeg';
+  if (t(0) === 'OggS') return 'audio/ogg';
+  if (t(0) === 'fLaC') return 'audio/flac';
+  if (t(0) === 'RIFF' && t(8) === 'WAVE') return 'audio/wav';
+  if (t(4) === 'ftyp') return 'audio/mp4';
+  return null;
+}
+
 async function novaSessao(db, nome) {
   const token = aleatorio(32);
   await db.prepare('DELETE FROM sessoes WHERE expira < ?').bind(Date.now()).run();
-  await db.prepare('INSERT INTO sessoes VALUES (?, ?, ?)').bind(await resumo(token), nome, Date.now() + 90 * 24 * HORA).run();
+  await db.prepare('INSERT INTO sessoes VALUES (?, ?, ?)').bind(await resumo(token), nome, Date.now() + 90 * DIA).run();
   return resposta(200, { nome, token });
 }
 
+async function quem(db, token) {
+  const s = await db.prepare('SELECT nome FROM sessoes WHERE token = ? AND expira > ?').bind(await resumo(String(token || '')), Date.now()).first();
+  return s ? s.nome : null;
+}
+
+async function limpar(db) {
+  await db.prepare('DELETE FROM mensagens WHERE criada < ?').bind(Date.now() - VALIDADE).run();
+  await db.prepare('DELETE FROM cadastros WHERE quando < ?').bind(Date.now() - HORA).run();
+  await db.prepare('DELETE FROM sessoes WHERE expira < ?').bind(Date.now()).run();
+}
+
+async function guardar(db, de, para, campos) {
+  await db.prepare('INSERT INTO mensagens (id, de, para, texto, titulo, arquivo, tipo, criada) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(aleatorio(12), de, para, campos.texto || '', campos.titulo || '', campos.arquivo || '', campos.tipo || '', Date.now()).run();
+}
+
 export default {
+  async scheduled(evento, env) { await limpar(env.DB); },
+
   async fetch(pedido, env) {
     const rota = new URL(pedido.url).pathname;
     if (pedido.method === 'GET' && rota === '/') {
@@ -51,57 +91,118 @@ export default {
     }
     if (pedido.method !== 'POST') return resposta(404, { erro: 'Não encontrado' });
     const db = env.DB;
-    let d;
-    try {
-      const texto = await pedido.text();
-      if (texto.length > 1000) throw new Error();
-      d = JSON.parse(texto);
-    } catch (e) { return resposta(400, { erro: 'Pedido inválido' }); }
 
-    if (rota === '/sair' || rota === '/apagar') {
-      const token = await resumo(String(d.token));
-      const s = await db.prepare('SELECT nome FROM sessoes WHERE token = ? AND expira > ?').bind(token, Date.now()).first();
-      if (!s) return resposta(401, { erro: 'Entre novamente' });
-      if (rota === '/sair') await db.prepare('DELETE FROM sessoes WHERE token = ?').bind(token).run();
-      else {
-        await db.prepare('DELETE FROM sessoes WHERE nome = ?').bind(s.nome).run();
-        await db.prepare('DELETE FROM usuarios WHERE nome = ?').bind(s.nome).run();
-      }
+    // Envio de música: o arquivo vai no corpo e os dados nos cabeçalhos.
+    if (rota === '/musica') {
+      const eu = await quem(db, pedido.headers.get('x-token'));
+      if (!eu) return resposta(401, { erro: 'Entre novamente' });
+      const tamanho = Number(pedido.headers.get('content-length') || 0);
+      if (tamanho > LIMITE_ARQUIVO) return resposta(413, { erro: 'A música deve ter até 10 MB' });
+      const para = String(pedido.headers.get('x-para') || '').toLowerCase();
+      const destino = await db.prepare('SELECT nome FROM usuarios WHERE nome = ?').bind(para).first();
+      if (!destino || para === eu) return resposta(404, { erro: 'Usuário não encontrado' });
+      const hoje = await db.prepare("SELECT COUNT(*) AS n FROM mensagens WHERE de = ? AND arquivo != '' AND criada > ?").bind(eu, Date.now() - DIA).first();
+      if (hoje.n >= 10) return resposta(429, { erro: 'Limite de 10 músicas por dia' });
+      const dados = new Uint8Array(await pedido.arrayBuffer());
+      if (!dados.length || dados.length > LIMITE_ARQUIVO) return resposta(413, { erro: 'A música deve ter até 10 MB' });
+      const tipo = tipoDeAudio(dados);
+      if (!tipo) return resposta(415, { erro: 'Isso não parece um arquivo de áudio' });
+      const chave = aleatorio(16);
+      await env.ARQUIVOS.put(chave, dados, { expirationTtl: 12 * 24 * 3600 });
+      let titulo = '';
+      try { titulo = decodeURIComponent(pedido.headers.get('x-titulo') || '').slice(0, 80); } catch (e) {}
+      await guardar(db, eu, para, { titulo: titulo || 'Música', arquivo: chave, tipo: tipo });
       return resposta(200, {});
     }
 
-    const nome = String(d.nome || '').toLowerCase();
-    const chave = String(d.chave || '');
-    if (!/^[a-z0-9_.]{3,20}$/.test(nome) || !/^[0-9a-f]{64}$/.test(chave))
-      return resposta(400, { erro: 'Use um nome de 3 a 20 letras, números, ponto ou _' });
-    const usuario = await db.prepare('SELECT * FROM usuarios WHERE nome = ?').bind(nome).first();
+    let d;
+    try {
+      const texto = await pedido.text();
+      if (texto.length > 2000) throw new Error();
+      d = JSON.parse(texto);
+    } catch (e) { return resposta(400, { erro: 'Pedido inválido' }); }
 
     if (rota === '/criar') {
+      const nome = String(d.nome || '').toLowerCase();
+      const email = normalizarEmail(d.email);
+      const chave = String(d.chave || '');
+      if (!/^[a-z0-9_.]{3,20}$/.test(nome) || !/^[0-9a-f]{64}$/.test(chave)) return resposta(400, { erro: 'Use um nome de 3 a 20 letras, números, ponto ou _' });
+      if (!email) return resposta(400, { erro: 'Use um endereço do Gmail' });
       const ip = await resumo(pedido.headers.get('cf-connecting-ip') || '');
-      await db.prepare('DELETE FROM cadastros WHERE quando < ?').bind(Date.now() - HORA).run();
+      await limpar(db);
       const r = await db.prepare('SELECT COUNT(*) AS total FROM cadastros WHERE ip = ?').bind(ip).first();
       if (r.total >= 5) return resposta(429, { erro: 'Muitas contas criadas. Tente mais tarde.' });
-      if (usuario) return resposta(409, { erro: 'Esse nome já existe' });
+      const emailHash = await resumo('somora-email:' + email);
       const sal = aleatorio(16);
       try {
-        await db.prepare('INSERT INTO usuarios (nome, sal, hash) VALUES (?, ?, ?)').bind(nome, sal, await resumo(sal + chave)).run();
-      } catch (e) { return resposta(409, { erro: 'Esse nome já existe' }); }
+        await db.prepare('INSERT INTO usuarios (nome, email, sal, hash) VALUES (?, ?, ?, ?)').bind(nome, emailHash, sal, await resumo(sal + chave)).run();
+      } catch (e) { return resposta(409, { erro: 'Esse nome ou esse Gmail já tem conta' }); }
       await db.prepare('INSERT INTO cadastros VALUES (?, ?)').bind(ip, Date.now()).run();
       return novaSessao(db, nome);
     }
 
     if (rota === '/entrar') {
-      if (usuario && usuario.bloqueado_ate > Date.now()) return resposta(429, { erro: 'Muitas tentativas. Espere 15 minutos.' });
-      if (!usuario || usuario.hash !== await resumo(usuario.sal + chave)) {
-        if (usuario) {
-          const erros = usuario.erros + 1;
-          await db.prepare('UPDATE usuarios SET erros = ?, bloqueado_ate = ? WHERE nome = ?')
-            .bind(erros % 5, erros >= 5 ? Date.now() + HORA / 4 : 0, nome).run();
+      const email = normalizarEmail(d.email);
+      const chave = String(d.chave || '');
+      if (!email || !/^[0-9a-f]{64}$/.test(chave)) return resposta(400, { erro: 'Confira o Gmail e a senha' });
+      const emailHash = await resumo('somora-email:' + email);
+      const u = await db.prepare('SELECT * FROM usuarios WHERE email = ?').bind(emailHash).first();
+      if (u && u.bloqueado_ate > Date.now()) return resposta(429, { erro: 'Muitas tentativas. Espere 15 minutos.' });
+      if (!u || u.hash !== await resumo(u.sal + chave)) {
+        if (u) {
+          const erros = u.erros + 1;
+          await db.prepare('UPDATE usuarios SET erros = ?, bloqueado_ate = ? WHERE nome = ?').bind(erros % 5, erros >= 5 ? Date.now() + HORA / 4 : 0, u.nome).run();
         }
-        return resposta(401, { erro: 'Nome ou senha incorretos' });
+        return resposta(401, { erro: 'Gmail ou senha incorretos' });
       }
-      await db.prepare('UPDATE usuarios SET erros = 0 WHERE nome = ?').bind(nome).run();
-      return novaSessao(db, nome);
+      await db.prepare('UPDATE usuarios SET erros = 0 WHERE nome = ?').bind(u.nome).run();
+      return novaSessao(db, u.nome);
+    }
+
+    const eu = await quem(db, d.token);
+    if (!eu) return resposta(401, { erro: 'Entre novamente' });
+
+    if (rota === '/sair') {
+      await db.prepare('DELETE FROM sessoes WHERE token = ?').bind(await resumo(String(d.token))).run();
+      return resposta(200, {});
+    }
+    if (rota === '/apagar') {
+      const arqs = await db.prepare("SELECT arquivo FROM mensagens WHERE (de = ? OR para = ?) AND arquivo != ''").bind(eu, eu).all();
+      for (const a of arqs.results) await env.ARQUIVOS.delete(a.arquivo);
+      await db.prepare('DELETE FROM mensagens WHERE de = ? OR para = ?').bind(eu, eu).run();
+      await db.prepare('DELETE FROM sessoes WHERE nome = ?').bind(eu).run();
+      await db.prepare('DELETE FROM usuarios WHERE nome = ?').bind(eu).run();
+      return resposta(200, {});
+    }
+    if (rota === '/caixa') {
+      await limpar(db);
+      const l = await db.prepare('SELECT id, de, para, texto, titulo, arquivo, criada FROM mensagens WHERE de = ? OR para = ? ORDER BY criada DESC LIMIT 100').bind(eu, eu).all();
+      return resposta(200, { eu: eu, validade: VALIDADE, msgs: l.results.map(m => ({ id: m.id, de: m.de, para: m.para, texto: m.texto, titulo: m.titulo, arquivo: m.arquivo !== '', criada: m.criada })) });
+    }
+    if (rota === '/enviar') {
+      const para = String(d.para || '').toLowerCase();
+      const texto = String(d.texto || '').trim().slice(0, 500);
+      if (!texto) return resposta(400, { erro: 'Mensagem vazia' });
+      const destino = await db.prepare('SELECT nome FROM usuarios WHERE nome = ?').bind(para).first();
+      if (!destino || para === eu) return resposta(404, { erro: 'Usuário não encontrado' });
+      const hoje = await db.prepare("SELECT COUNT(*) AS n FROM mensagens WHERE de = ? AND arquivo = '' AND criada > ?").bind(eu, Date.now() - DIA).first();
+      if (hoje.n >= 100) return resposta(429, { erro: 'Limite de 100 mensagens por dia' });
+      await guardar(db, eu, para, { texto: texto });
+      return resposta(200, {});
+    }
+    if (rota === '/baixar') {
+      const m = await db.prepare('SELECT * FROM mensagens WHERE id = ? AND para = ? AND arquivo != ?').bind(String(d.id), eu, '').first();
+      if (!m) return resposta(404, { erro: 'Música não encontrada ou já expirou' });
+      const dados = await env.ARQUIVOS.get(m.arquivo, 'arrayBuffer');
+      if (!dados) return resposta(404, { erro: 'Música não encontrada ou já expirou' });
+      return new Response(dados, { headers: Object.assign({ 'content-type': m.tipo }, CABECALHOS) });
+    }
+    if (rota === '/apagar-msg') {
+      const m = await db.prepare('SELECT * FROM mensagens WHERE id = ? AND (de = ? OR para = ?)').bind(String(d.id), eu, eu).first();
+      if (!m) return resposta(404, { erro: 'Mensagem não encontrada' });
+      if (m.arquivo) await env.ARQUIVOS.delete(m.arquivo);
+      await db.prepare('DELETE FROM mensagens WHERE id = ?').bind(m.id).run();
+      return resposta(200, {});
     }
     return resposta(404, { erro: 'Não encontrado' });
   }

@@ -26,6 +26,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".LoginActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".MensagensActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".VideosActivity" android:exported="true" android:launchMode="singleTop"
             android:label="Somora Vídeos" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden">
             <intent-filter>

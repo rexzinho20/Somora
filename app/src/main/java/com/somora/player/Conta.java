@@ -12,6 +12,8 @@ class Conta {
     Conta(SharedPreferences p) { this.p = p; }
 
     boolean existe() { return p.contains("conta_hash"); }
+    /** Para usar o app agora é obrigatório ter entrado com uma conta do servidor. */
+    boolean pronta() { return p.getBoolean("conta_logado", false) && !token().isEmpty(); }
     boolean logado() { return p.getBoolean("conta_logado", false) && (existe() || p.contains("conta_token")); }
     String token() { return p.getString("conta_token", ""); }
     void entrouNaNuvem(String nome, String token) {

@@ -29,10 +29,10 @@ import java.util.*;
 public class MainActivity extends Activity {
     private static final int PICK_AUDIO = 10, REQ_AUDIO = 11;
     private static final String PIX = "9a23b376-80cd-4c68-9fcd-9a664666ed79";
-    private static final String[] PAGES = {"Músicas", "Online", "Recentes", "Favoritas", "Playlist", "Rede", "Chat", "Conta", "Nos apoie"};
-    private final int BG = Color.rgb(16,16,26), PANEL = Color.rgb(29,29,44);
-    private int PURPLE = Color.rgb(124,92,252);
-    private final int WHITE = Color.WHITE, MUTED = Color.rgb(170,170,190);
+    private static final String[] PAGES = {"Músicas", "Online", "Recentes", "Favoritas", "Playlist", "Rede", "Chat", "Conta", "Ajustes", "Nos apoie"};
+    private final int BG = Tema.FUNDO, PANEL = Tema.PAINEL;
+    private int PURPLE = Tema.ACENTOS[0];
+    private final int WHITE = Tema.TEXTO, MUTED = Tema.SUAVE;
 
     private LinearLayout nav, header;
     private EditText search;
@@ -47,13 +47,16 @@ public class MainActivity extends Activity {
     private final ArrayList<String> messages = new ArrayList<>(); // só na memória
     private String draft = "";
     private TextView brand;
-    private static final String[] GRUPOS = {"Músicas", "Online", "Vídeos", "Biblioteca", "Você"};
-    private static final String[] ICONES = {"musica", "online", "video", "biblioteca", "pessoa"};
+    private static final String[] GRUPOS = {"Músicas", "Online", "Biblioteca", "Mensagens", "Você"};
+    private static final String[] ICONES = {"musica", "online", "biblioteca", "mensagem", "pessoa"};
     private LinearLayout bottom, fullPlayer;
     private HorizontalScrollView chips;
     private TextView miniPlay, miniCover, bigCover, bigTitle, bigArtist, bigHeart;
     private ProgressBar miniProgress;
-    private int versionTaps, egg;
+    private static final String[] SEGREDOS = {"pão de mel", "romeu e julieta", "maçã do amor", "olho de sogra", "bem-casado", "suspiro", "maria-mole", "pé de moleque", "pudim", "leite condensado", "quindim", "paçoca", "cocada", "beijinho", "brigadeiro"};
+    private FrameLayout screen;
+    private int versionTaps, egg, brandTaps;
+    private long lastBrandTap;
     private long lastTap;
     private static final String API = "https://api.audius.co/v1/tracks/";
     /** Resultados atuais da aba Online e faixas online que o usuário guardou. */
@@ -116,7 +119,7 @@ public class MainActivity extends Activity {
 
     /** Pausa quando o fone é desconectado. */
     private final BroadcastReceiver noisy = new BroadcastReceiver() {
-        @Override public void onReceive(Context c, Intent i) { resumeAfterFocus = false; pause(); }
+        @Override public void onReceive(Context c, Intent i) { if (!prefs.getBoolean("fone", true)) return; resumeAfterFocus = false; pause(); }
     };
 
     @Override public void onCreate(Bundle b) {
@@ -124,9 +127,14 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("somora", MODE_PRIVATE);
         audio = (AudioManager) getSystemService(AUDIO_SERVICE);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
-        loadSaved();
-        if (isVip()) PURPLE = Color.rgb(184,134,11); // tema dourado
         conta = new Conta(prefs);
+        if (!conta.pronta()) { // sem conta não dá para usar o app
+            startActivity(new Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
+        loadSaved();
+        PURPLE = Tema.acento(prefs);
         rede = new Rede(this, new Rede.Ouvinte() {
             @Override public void mudou() { if (page.equals("Rede") || page.equals("Chat")) renderPanel(); }
         });
@@ -143,6 +151,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (conta == null || !conta.pronta()) return;
         scanDevice(); // músicas novas aparecem ao voltar para o app
     }
 
@@ -181,18 +190,26 @@ public class MainActivity extends Activity {
     // ---------- Interface ----------
 
     private void buildShell() {
-        FrameLayout screen = new FrameLayout(this);
+        screen = new FrameLayout(this);
         screen.setBackgroundColor(BG);
         screen.setFitsSystemWindows(true); // Android 15 desenha atrás das barras do sistema
         screen.setFocusableInTouchMode(true); // evita o teclado abrir sozinho
         LinearLayout root = column();
 
         brand = text("", 13, PURPLE, true);
+        brand.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                long now = System.currentTimeMillis();
+                brandTaps = now - lastBrandTap < 500 ? brandTaps + 1 : 1;
+                lastBrandTap = now;
+                if (brandTaps == 5) { brandTaps = 0; disco(); }
+            }
+        });
         brand.setPadding(dp(18), dp(12), dp(18), 0);
         root.addView(brand);
         paintBrand();
         int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        TextView hello = text(hour < 5 ? "Boa noite" : hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite", 28, WHITE, true);
+        TextView hello = text(hour < 5 ? "Boa madrugada" : hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite", 28, WHITE, true);
         hello.setPadding(dp(18), 0, dp(18), dp(8));
         root.addView(hello);
 
@@ -233,7 +250,7 @@ public class MainActivity extends Activity {
             public void afterTextChanged(Editable s) {}
         });
         header.addView(search);
-        action = text("", 14, WHITE, true);
+        action = text("", 14, Tema.sobre(PURPLE), true);
         action.setGravity(Gravity.CENTER);
         action.setPadding(dp(16), dp(12), dp(16), dp(12));
         action.setBackground(round(PURPLE, 14));
@@ -285,21 +302,22 @@ public class MainActivity extends Activity {
         root.addView(buildMiniPlayer(), margins(-1, 8, 6, 8, 2));
 
         bottom = new LinearLayout(this);
+        bottom.setBackgroundColor(PANEL);
         for (int i = 0; i < GRUPOS.length; i++) {
             final int g = i;
-            TextView t = text(GRUPOS[i], 11, MUTED, false);
-            t.setCompoundDrawablePadding(dp(3));
-            icon(t, ICONES[i], MUTED, 22, true);
+            TextView t = text(GRUPOS[i], 12, MUTED, true);
+            t.setCompoundDrawablePadding(dp(4));
+            icon(t, ICONES[i], MUTED, 28, true);
             ripple(t);
             t.setGravity(Gravity.CENTER);
-            t.setPadding(0, dp(6), 0, dp(8));
+            t.setPadding(0, dp(12), 0, dp(12));
             t.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
-                    if (g == 2) { pause(); startActivity(new Intent(MainActivity.this, VideosActivity.class)); }
-                    else open(g == 0 ? "Músicas" : g == 1 ? "Online" : g == 3 ? "Recentes" : "Conta");
+                    if (g == 3) startActivity(new Intent(MainActivity.this, MensagensActivity.class));
+                    else open(g == 0 ? "Músicas" : g == 1 ? "Online" : g == 2 ? "Recentes" : "Conta");
                 }
             });
-            bottom.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+            bottom.addView(t, new LinearLayout.LayoutParams(0, dp(68), 1));
         }
         root.addView(bottom);
         screen.addView(root);
@@ -503,7 +521,7 @@ public class MainActivity extends Activity {
         paragraph(box, "Sua contribuição voluntária pode ajudar a manter o desenvolvimento, melhorar o aplicativo e, no futuro, estudar recursos como sincronização e streaming, respeitando os direitos dos artistas e das músicas.", 14, MUTED, false);
         paragraph(box, "Chave Pix (copia e cola)", 13, MUTED, true);
         paragraph(box, PIX, 13, WHITE, false);
-        TextView copy = text("Copiar chave Pix", 14, WHITE, true);
+        TextView copy = text("Copiar chave Pix", 14, Tema.sobre(PURPLE), true);
         copy.setGravity(Gravity.CENTER);
         copy.setPadding(dp(16), dp(12), dp(16), dp(12));
         copy.setBackground(round(PURPLE, 14));
@@ -543,6 +561,7 @@ public class MainActivity extends Activity {
     /** Um segredo por versão, da mais nova para a mais antiga. */
     private void showEgg() {
         final String[][] eggs = {
+                {"1.16.0 Pão de Mel", "🍯", "Mandou música, mandou mensagem: some em 12 dias, que nem pão de mel esquecido na gaveta."},
                 {"1.15.0 Romeu e Julieta", "🧀", "Queijo com goiabada: música com bom acabamento."},
                 {"1.13.0 Maçã do Amor", "🍎", "Um vídeo de cada vez, e a lista tem fim."},
                 {"1.12.0 Olho de Sogra", "👀", "De olho no seu gosto, sem contar para ninguém."},
@@ -600,19 +619,20 @@ public class MainActivity extends Activity {
             }
         }
         String q = page.equals("Online") ? "" : search.getText().toString().trim().toLowerCase(); // Online já vem filtrado
+        for (int k = 0; k < SEGREDOS.length; k++) if (q.equals(SEGREDOS[k])) { search.setText(""); egg = k; showEgg(); q = ""; break; }
         visible.clear();
         for (Track t : base) if ((t.name + " " + t.artist).toLowerCase().contains(q)) visible.add(t);
         adapter.notifyDataSetChanged();
 
         boolean isSupport = page.equals("Nos apoie");
-        boolean isPanel = page.equals("Rede") || page.equals("Chat") || page.equals("Conta");
+        boolean isPanel = page.equals("Rede") || page.equals("Chat") || page.equals("Conta") || page.equals("Ajustes");
         chips.setVisibility(group(page) >= 2 ? View.VISIBLE : View.GONE);
         for (int i = 0; i < bottom.getChildCount(); i++)
             {
             TextView tab = (TextView) bottom.getChildAt(i);
-            int color = i == (group(page) < 2 ? group(page) : group(page) + 1) ? PURPLE : MUTED;
+            int color = i == (group(page) < 3 ? group(page) : 4) ? PURPLE : MUTED;
             tab.setTextColor(color);
-            icon(tab, ICONES[i], color, 22, true);
+            icon(tab, ICONES[i], color, 28, true);
         }
         boolean isList = !isSupport && !isPanel;
         support.setVisibility(isSupport ? View.VISIBLE : View.GONE);
@@ -634,6 +654,7 @@ public class MainActivity extends Activity {
             String name = (String) chip.getTag();
             chip.setVisibility(group(name) == group(page) ? View.VISIBLE : View.GONE);
             chip.setBackground(round(name.equals(page) ? PURPLE : PANEL, 22));
+            ((TextView) chip).setTextColor(name.equals(page) ? Tema.sobre(PURPLE) : WHITE);
         }
     }
 
@@ -995,6 +1016,7 @@ public class MainActivity extends Activity {
     private void renderPanel() {
         panelBox.removeAllViews();
         if (page.equals("Conta")) renderAccount();
+        else if (page.equals("Ajustes")) renderSettings();
         else if (page.equals("Chat")) renderChat();
         else renderNetwork();
     }
@@ -1011,7 +1033,7 @@ public class MainActivity extends Activity {
     }
 
     private void panelButton(String label, View.OnClickListener click) {
-        TextView b = text(label, 14, WHITE, true);
+        TextView b = text(label, 14, Tema.sobre(PURPLE), true);
         b.setGravity(Gravity.CENTER);
         b.setPadding(dp(16), dp(12), dp(16), dp(12));
         b.setBackground(round(PURPLE, 14));
@@ -1024,7 +1046,7 @@ public class MainActivity extends Activity {
             paragraph(panelBox, "Olá, " + conta.nome() + "!", 18, WHITE, true);
             paragraph(panelBox, "Seu nome aparece junto das músicas que você oferece na rede.", 14, MUTED, false);
             renderInvite();
-            panelBox.addView(versionLabel());
+            panelButton("Ajustes", new View.OnClickListener() { @Override public void onClick(View v) { open("Ajustes"); } });
             panelButton("Sair", new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     if (!conta.token().isEmpty()) cloud("/sair", null, null);
@@ -1133,8 +1155,8 @@ public class MainActivity extends Activity {
     private void leave() {
         stopNetwork();
         conta.sair();
-        paintBrand();
-        renderPanel();
+        startActivity(new Intent(this, LoginActivity.class));
+        finish();
     }
 
     private void renderCloudLogin() {
@@ -1182,6 +1204,89 @@ public class MainActivity extends Activity {
                 });
             }
         }.start();
+    }
+
+    /** Modo disco: o fundo troca de cor por alguns segundos. */
+    private void disco() {
+        toast("🪩 Modo disco!");
+        final long fim = System.currentTimeMillis() + 6000;
+        final float[] hsv = {0, 0.45f, 0.28f};
+        handler.post(new Runnable() {
+            @Override public void run() {
+                if (System.currentTimeMillis() > fim) { screen.setBackgroundColor(BG); return; }
+                hsv[0] = (hsv[0] + 18) % 360;
+                screen.setBackgroundColor(Color.HSVToColor(hsv));
+                handler.postDelayed(this, 90);
+            }
+        });
+    }
+
+    private void toggleRow(final String label, final String desc, final String key, boolean padrao) {
+        final boolean on = prefs.getBoolean(key, padrao);
+        LinearLayout row = column();
+        row.setPadding(dp(14), dp(12), dp(14), dp(12));
+        row.setBackground(round(PANEL, 14));
+        row.addView(text(label + "   " + (on ? "● ligado" : "○ desligado"), 15, on ? PURPLE : WHITE, true));
+        row.addView(text(desc, 12, MUTED, false));
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { prefs.edit().putBoolean(key, !on).apply(); renderPanel(); }
+        });
+        panelBox.addView(row, margins(-1, 0, 4, 0, 8));
+    }
+
+    private void renderSettings() {
+        panelBox.addView(text("Ajustes", 30, WHITE, true));
+        paragraph(panelBox, "Cor do app", 13, MUTED, true);
+        LinearLayout cores = new LinearLayout(this);
+        for (int i = 0; i < Tema.ACENTOS.length; i++) {
+            final int idx = i;
+            TextView b = text(Tema.NOMES[i], 13, Tema.sobre(Tema.ACENTOS[i]), true);
+            b.setGravity(Gravity.CENTER);
+            b.setPadding(dp(4), dp(11), dp(4), dp(11));
+            b.setBackground(round(Tema.ACENTOS[i], 12));
+            if (prefs.getInt("tema", 0) == i) b.setText("✓ " + Tema.NOMES[i]);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { prefs.edit().putInt("tema", idx).apply(); recreate(); }
+            });
+            cores.addView(b, margins2(0, 0, 4, 0));
+        }
+        panelBox.addView(cores, margins(-1, 0, 4, 0, 12));
+        toggleRow("Continuar tocando em segundo plano", "A música segue com a tela apagada ou em outro app.", "bg", true);
+        toggleRow("Pausar ao desconectar o fone", "Evita o som sair no alto-falante de repente.", "fone", true);
+        panelButton("Temporizador para dormir", new View.OnClickListener() { @Override public void onClick(View v) { sleepTimer(); } });
+        if (Build.VERSION.SDK_INT >= 23) panelButton("Não deixar o Android parar a música", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try { startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
+                catch (Exception e) { toast("Abra as configurações de bateria do app"); }
+            }
+        });
+        panelButton("Vídeos curtos (TikTok)", new View.OnClickListener() {
+            @Override public void onClick(View v) { pause(); startActivity(new Intent(MainActivity.this, VideosActivity.class)); }
+        });
+        panelButton("Esquecer meu gosto musical", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                SharedPreferences.Editor ed = prefs.edit();
+                for (String k : new ArrayList<>(prefs.getAll().keySet())) if (k.startsWith("gosto:") || k.startsWith("genero:")) ed.remove(k);
+                ed.apply();
+                toast("Pronto, comecei do zero");
+            }
+        });
+        panelButton("Limpar músicas recentes", new View.OnClickListener() {
+            @Override public void onClick(View v) { recent.clear(); save(); toast("Recentes limpas"); }
+        });
+        panelBox.addView(versionLabel());
+        paragraph(panelBox, "Dica: toque 3 vezes na versão. Toque 5 vezes em SOMORA. Digite o nome de um doce na busca.", 12, MUTED, false);
+    }
+
+    private LinearLayout.LayoutParams margins2(int l, int t, int r, int b) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
+        p.setMargins(dp(l), dp(t), dp(r), dp(b));
+        return p;
+    }
+
+    @Override protected void onStop() {
+        super.onStop();
+        if (prefs != null && !prefs.getBoolean("bg", true) && isPlaying()) { resumeAfterFocus = false; pause(); }
     }
 
     // Temporizador para dormir
@@ -1561,6 +1666,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (rede == null) { super.onDestroy(); return; } // fechou antes de montar (sem conta)
         handler.removeCallbacks(tick);
         handler.removeCallbacks(sleep);
         handler.removeCallbacks(relay);
